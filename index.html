@@ -1382,10 +1382,57 @@
 
       // ---- Optimizer Strategies ----
 
-      function scoreState(state, convertedNow) {
+      // BFS over slide moves: how many slides away is the nearest snow (or teleport)?
+      // Optimistic heuristic — reaching a teleport counts as progress even though
+      // the landing hex is random. Returns a fixed penalty when nothing is reachable.
+      function bfsDistToSnow(cells, startPos) {
+        const startKey = keyOf(startPos.q, startPos.r);
+        const visited = new Set([startKey]);
+        const queue = [[startPos, 0]];
+        let head = 0;
+        while (head < queue.length) {
+          const [pos, dist] = queue[head++];
+          for (const d of DIRS) {
+            let cq = pos.q, cr = pos.r, moved = false;
+            let hitSnowOrTeleport = false;
+            while (true) {
+              const nq = cq + d.dq, nr = cr + d.dr;
+              const nk = keyOf(nq, nr);
+              if (!cells.has(nk)) break;
+              const t = cells.get(nk);
+              if (t === 'rock') break;
+              cq = nq; cr = nr; moved = true;
+              if (t === 'snow') { hitSnowOrTeleport = true; break; }
+              if (t === 'teleport') { hitSnowOrTeleport = true; break; }
+            }
+            if (hitSnowOrTeleport) return dist + 1;
+            if (moved) {
+              const stopKey = keyOf(cq, cr);
+              if (!visited.has(stopKey)) {
+                visited.add(stopKey);
+                queue.push([{ q: cq, r: cr }, dist + 1]);
+              }
+            }
+          }
+        }
+        return 15; // unreachable fallback penalty
+      }
+
+      // Compact identity of a state: player position + remaining snow hexes.
+      // Rock/teleport are static and ice is just cleared snow, so this is lossless.
+      function stateKey(cells, player) {
+        const snowKeys = [];
+        for (const [k, v] of cells.entries()) {
+          if (v === 'snow') snowKeys.push(k);
+        }
+        snowKeys.sort();
+        return keyOf(player.q, player.r) + '|' + snowKeys.join(';');
+      }
+
+      function scoreState(state) {
         const { snow } = countByType(state.cells);
         if (snow === 0) return 100000 - state.moves * 100;
-        // Favor fewer snow remaining, plus immediate conversion, plus having good next moves
+        // Best immediate conversion available from this state
         let bestNext = 0;
         for (const d of DIRS) {
           let cq = state.player.q, cr = state.player.r, gain = 0, steps = 0;
@@ -1401,7 +1448,9 @@
           }
           if (steps > 0 && gain > bestNext) bestNext = gain;
         }
-        return -snow * 10 + convertedNow * 2 + bestNext * 1.5;
+        // Distance gradient toward the nearest snow via BFS when no immediate gain
+        const d = bestNext > 0 ? 1 : bfsDistToSnow(state.cells, state.player);
+        return -snow * 10 - state.moves * 1.5 - d * 2.5 + bestNext * 1.2;
       }
 
       function chooseMoveGreedy(state) {
@@ -1438,10 +1487,10 @@
             for (const d2 of DIRS) {
               const r2 = simulateSlide(sampleRes.state, d2);
               if (!r2) continue;
-              const sc = scoreState(r2.state, sampleRes.converted + r2.converted);
+              const sc = scoreState(r2.state);
               if (sc > bestSecond) bestSecond = sc;
             }
-            val += (bestSecond === -Infinity ? scoreState(sampleRes.state, sampleRes.converted) : bestSecond);
+            val += (bestSecond === -Infinity ? scoreState(sampleRes.state) : bestSecond);
           }
           val = val / samples + Math.random() * 0.05;
           if (val > bestVal) {
@@ -1453,11 +1502,12 @@
       }
 
       function chooseMoveBeam(state) {
-        // 3-ply beam search (width 8) with teleport sampling.
+        // 5-ply beam search (width 24) with teleport sampling, per-layer
+        // deduplication, and a BFS distance gradient in the scoring function.
         // Deterministic: teleport outcomes are sampled with a fixed seed so the
         // recommended direction is stable for an unchanged board layout.
-        const BEAM_WIDTH = 8;
-        const DEPTH = 3;
+        const BEAM_WIDTH = 24;
+        const DEPTH = 5;
         const savedRandom = Math.random;
         let seed = 123456789 >>> 0;
         if (seed === 0) seed = 1;
@@ -1470,17 +1520,44 @@
           return seed / 4294967296;
         };
         try {
+          // First ply: average teleport outcomes over 4 samples (expected value)
           let frontier = [];
+          const seenFirst = new Set();
 
           for (const d of DIRS) {
             const r = simulateSlide(state, d);
             if (!r) continue;
             if (countByType(r.state.cells).snow === 0) return d;
-            frontier.push({
-              firstDir: d,
-              state: r.state,
-              score: scoreState(r.state, r.converted)
-            });
+
+            if (r.hitTeleport) {
+              // Sample 3 more outcomes and average the scores
+              const samples = [r];
+              for (let k = 0; k < 3; k++) {
+                const extra = simulateSlide(state, d);
+                if (extra) samples.push(extra);
+              }
+              let sum = 0;
+              for (const s of samples) sum += scoreState(s.state);
+              const avgScore = sum / samples.length;
+              // Keep the sample closest to the average as the representative
+              let best = samples[0];
+              let bestDiff = Math.abs(scoreState(best.state) - avgScore);
+              for (const s of samples) {
+                const diff = Math.abs(scoreState(s.state) - avgScore);
+                if (diff < bestDiff) { bestDiff = diff; best = s; }
+              }
+              const key = stateKey(best.state.cells, best.state.player);
+              if (!seenFirst.has(key)) {
+                seenFirst.add(key);
+                frontier.push({ firstDir: d, state: best.state, score: avgScore });
+              }
+            } else {
+              const key = stateKey(r.state.cells, r.state.player);
+              if (!seenFirst.has(key)) {
+                seenFirst.add(key);
+                frontier.push({ firstDir: d, state: r.state, score: scoreState(r.state) });
+              }
+            }
           }
 
           if (frontier.length === 0) return null;
@@ -1494,7 +1571,7 @@
                 const snowLeft = countByType(r.state.cells).snow;
                 const sc = snowLeft === 0
                   ? 100000 - r.state.moves * 100
-                  : scoreState(r.state, r.converted);
+                  : scoreState(r.state);
                 nextFrontier.push({
                   firstDir: node.firstDir,
                   state: r.state,
@@ -1503,8 +1580,18 @@
               }
             }
             if (nextFrontier.length === 0) break;
+            // Sort first, then dedup while taking the top BEAM_WIDTH so the
+            // highest-scoring branch survives for each unique state.
             nextFrontier.sort((a, b) => b.score - a.score);
-            frontier = nextFrontier.slice(0, BEAM_WIDTH);
+            const seen = new Set();
+            frontier = [];
+            for (const node of nextFrontier) {
+              const key = stateKey(node.state.cells, node.state.player);
+              if (seen.has(key)) continue;
+              seen.add(key);
+              frontier.push(node);
+              if (frontier.length >= BEAM_WIDTH) break;
+            }
             if (frontier[0].score > 50000) break;
           }
 
@@ -2700,6 +2787,9 @@
 
       function applyLanguage(lang) {
         currentLang = (lang === 'vi') ? 'vi' : 'en';
+        try {
+          localStorage.setItem('hex_ice_slide_lang', currentLang);
+        } catch (e) { /* best-effort */ }
         const dict = I18N[currentLang];
         langEnBtn.classList.toggle('active', currentLang === 'en');
         langViBtn.classList.toggle('active', currentLang === 'vi');
@@ -2793,6 +2883,15 @@
 
       // Initialize
       (async function init() {
+        // Restore the last chosen language so the page doesn't mix EN/VI
+        let savedLang = null;
+        try {
+          savedLang = localStorage.getItem('hex_ice_slide_lang');
+        } catch (e) { /* best-effort */ }
+        if (savedLang === 'vi' || savedLang === 'en') {
+          applyLanguage(savedLang);
+        }
+
         loadSavedLevelsFromStorage();
         const builtinLevels = await loadBuiltinLevels();
         savedLevels = [...builtinLevels, ...savedLevels.filter(lvl => !lvl.builtin)];
