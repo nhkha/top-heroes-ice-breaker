@@ -1,0 +1,2577 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hex Ice-Slide Simulator &amp; Move Optimizer</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --brand: #0284c7;
+      --brand-hover: #0369a1;
+      --brand-ink: #ffffff;
+      --teleport: #7c3aed;
+      --teleport-light: #ede9fe;
+      --rock: #334155;
+      --snow: #f8fafc;
+      --ice: #bae6fd;
+      --ice-stroke: #0284c7;
+      --player: #f59e0b;
+      --success: #059669;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.5;
+    }
+
+    .app-shell {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px 16px 32px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--border);
+      padding: 3px;
+      border-radius: 10px;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .segmented button.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    select, .btn {
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+
+    .btn:hover:not(:disabled), select:hover {
+      background: var(--surface-alt);
+      border-color: #cbd5e1;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:focus-visible, select:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--brand);
+      color: var(--brand-ink);
+      border-color: var(--brand);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--brand-hover);
+      border-color: var(--brand-hover);
+    }
+
+    .btn-accent {
+      background: var(--teleport);
+      color: #ffffff;
+      border-color: var(--teleport);
+    }
+
+    .btn-accent:hover:not(:disabled) {
+      background: #6d28d9;
+      border-color: #6d28d9;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (min-width: 960px) {
+      .main-grid {
+        grid-template-columns: 1.35fr 0.95fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+    }
+
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-label {
+      color: var(--muted);
+    }
+
+    .status-value {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-win {
+      color: var(--success);
+      font-weight: 700;
+      margin-left: auto;
+    }
+
+    .board-wrap {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #e2e8f0;
+      background-image: radial-gradient(circle at 50% 40%, #f8fafc 0%, #e2e8f0 100%);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 12px;
+      min-height: 360px;
+      overflow: hidden;
+    }
+
+    svg#hex-board {
+      width: 100%;
+      max-width: 560px;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    .hex-cell {
+      cursor: pointer;
+      transition: filter 0.12s;
+    }
+
+    .hex-cell:hover {
+      filter: brightness(0.95);
+    }
+
+    .hex-poly {
+      stroke-width: 2;
+      transition: fill 0.18s ease, stroke 0.18s ease;
+    }
+
+    .hex-snow .hex-poly {
+      fill: var(--snow);
+      stroke: #cbd5e1;
+    }
+
+    .hex-ice .hex-poly {
+      fill: var(--ice);
+      stroke: var(--ice-stroke);
+    }
+
+    .hex-rock .hex-poly {
+      fill: var(--rock);
+      stroke: #1e293b;
+    }
+
+    .hex-teleport .hex-poly {
+      fill: var(--teleport);
+      stroke: #4c1d95;
+    }
+
+    .hex-void .hex-poly {
+      fill: rgba(248, 250, 252, 0.35);
+      stroke: #cbd5e1;
+      stroke-dasharray: 4 3;
+      stroke-width: 1.5;
+    }
+
+    .hex-reachable .hex-poly {
+      stroke: #f59e0b;
+      stroke-width: 3;
+    }
+
+    .hex-recommended .hex-poly {
+      stroke: #10b981;
+      stroke-width: 3.5;
+    }
+
+    .hex-tp-target .hex-poly {
+      fill: var(--teleport-light);
+      stroke: var(--teleport);
+      stroke-width: 3;
+    }
+
+    .hex-preview .hex-poly {
+      filter: brightness(0.92);
+      stroke: #0f172a;
+      stroke-width: 2.5;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1.5px solid rgba(15, 23, 42, 0.2);
+      display: inline-block;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .dir-pad {
+      display: grid;
+      grid-template-columns: repeat(3, auto);
+      gap: 6px;
+    }
+
+    .dir-btn {
+      padding: 6px 10px;
+      font-size: 12px;
+      min-width: 62px;
+    }
+
+    .dir-btn.recommended {
+      background: #ecfdf5;
+      border-color: #10b981;
+      color: #047857;
+    }
+
+    .dir-btn.recommended:hover:not(:disabled) {
+      background: #d1fae5;
+      border-color: #059669;
+    }
+
+    .editor-palette {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tool-btn.active,
+    .live-tool-btn.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .panel-section {
+      margin-bottom: 18px;
+    }
+
+    .panel-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .field-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .field-row label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      min-width: 92px;
+    }
+
+    .field-row select,
+    .field-row input[type="number"] {
+      flex: 1;
+      min-width: 130px;
+    }
+
+    input[type="number"] {
+      font: inherit;
+      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 600;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    td.num, th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .best-row td {
+      background: #f0f9ff;
+      font-weight: 600;
+    }
+
+    .log-box {
+      max-height: 150px;
+      overflow-y: auto;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .log-entry {
+      padding: 2px 0;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+
+    .log-entry:last-child {
+      border-bottom: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    body.player-mode .admin-only {
+      display: none !important;
+    }
+
+    body.player-mode .main-grid {
+      grid-template-columns: 1fr;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .level-save-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      width: 100%;
+      margin-top: 8px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .level-save-row input[type="text"] {
+      flex: 1;
+      min-width: 140px;
+      font: inherit;
+      font-size: 13px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .level-save-row input[type="text"]:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .saved-levels-section {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .saved-levels-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .saved-levels-header h3 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .level-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .level-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    .level-item.active {
+      border-color: var(--brand);
+      background: #f0f9ff;
+    }
+
+    .level-item-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .level-item-name {
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .level-item-meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .level-item-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+
+    .level-empty {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 10px 12px;
+      background: var(--surface-alt);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .transfer-panel {
+      margin-top: 10px;
+      padding: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .transfer-panel textarea {
+      width: 100%;
+      min-height: 90px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      resize: vertical;
+    }
+
+    .transfer-panel textarea:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .transfer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      align-items: center;
+    }
+
+    .transfer-status {
+      font-size: 12px;
+      color: var(--muted);
+      margin-left: auto;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2);
+      padding: 24px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .modal-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background: #ecfdf5;
+      color: var(--success);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .modal-card h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .modal-card p {
+      margin: 0 0 18px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body class="player-mode">
+  <div class="app-shell">
+    <header>
+      <div class="title-group">
+        <h1 data-i18n="appTitle">Hex Ice-Slide Simulator</h1>
+        <p data-i18n="appSubtitle">Slide straight across snow hexes until hitting the map edge, a rock, or a random-snow teleport. Minimize total moves.</p>
+      </div>
+      <div class="header-controls">
+        <div class="segmented" role="group" aria-label="Role">
+          <button id="role-player" class="active" type="button" data-i18n="rolePlayer">Player</button>
+          <button id="role-admin" type="button" data-i18n="roleAdmin">Admin</button>
+        </div>
+        <div class="segmented" role="group" aria-label="Language">
+          <button id="lang-en" class="active" type="button">EN</button>
+          <button id="lang-vi" type="button">VI</button>
+        </div>
+        <div class="segmented admin-only" role="tablist" aria-label="Mode">
+          <button id="mode-play" class="active" role="tab" aria-selected="true" data-i18n="modePlay">Play &amp; Simulate</button>
+          <button id="mode-edit" role="tab" aria-selected="false" data-i18n="modeEdit">Draw Map</button>
+        </div>
+        <select id="preset-select" aria-label="Map preset">
+          <option value="classic" data-i18n="presetClassic">Preset: Classic (R=3)</option>
+          <option value="portals" data-i18n="presetPortals">Preset: Portal Network (R=3)</option>
+          <option value="glacier" data-i18n="presetGlacier">Preset: Wide Glacier (R=4)</option>
+        </select>
+        <button id="btn-reset" class="btn" data-i18n="btnReset">Reset Run</button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title" data-i18n="mapTitle">Hexagonal Map</h2>
+          <span id="mode-hint" style="font-size:12px;color:var(--muted);">Click a highlighted direction or use the pad below</span>
+        </div>
+
+        <div class="status-strip">
+          <div class="status-item">
+            <span class="status-label" data-i18n="statMoves">Moves:</span>
+            <span id="stat-moves" class="status-value">0</span>
+          </div>
+          <div class="status-item">
+            <span class="status-label" data-i18n="statSnow">Snow Left:</span>
+            <span id="stat-snow" class="status-value">0</span>
+          </div>
+          <div class="status-item">
+            <span class="status-label" data-i18n="statIce">Ice Cleared:</span>
+            <span id="stat-ice" class="status-value">0</span>
+          </div>
+          <span id="stat-win" class="status-win hidden" data-i18n="statWin">All Snow Cleared!</span>
+        </div>
+
+        <div class="board-wrap">
+          <svg id="hex-board" viewBox="-260 -240 520 480" role="img" aria-label="Hexagonal ice sliding map"></svg>
+        </div>
+
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="background:var(--snow);"></span><span data-i18n="legSnow">Snow (unvisited)</span></span>
+          <span class="legend-item"><span class="swatch" style="background:var(--ice);border-color:var(--ice-stroke);"></span><span data-i18n="legIce">Ice (cleared)</span></span>
+          <span class="legend-item"><span class="swatch" style="background:var(--rock);"></span><span data-i18n="legRock">Rock (obstacle)</span></span>
+          <span class="legend-item"><span class="swatch" style="background:var(--teleport);"></span><span data-i18n="legTeleport">Teleport (to random snow)</span></span>
+          <span class="legend-item"><span class="swatch" style="background:var(--player);border-radius:50%;"></span><span data-i18n="legPlayer">Player</span></span>
+          <span class="legend-item"><span class="swatch" style="background:#ecfdf5;border-color:#10b981;"></span><span data-i18n="legHint">Strategy Hint</span></span>
+        </div>
+
+        <div id="play-controls" class="controls-row">
+          <div class="dir-pad" aria-label="Slide directions">
+            <button class="btn dir-btn" data-dir="NW">NW (Q)</button>
+            <button class="btn dir-btn" data-dir="N">N (W)</button>
+            <button class="btn dir-btn" data-dir="NE">NE (E)</button>
+            <button class="btn dir-btn" data-dir="SW">SW (A)</button>
+            <button class="btn dir-btn" data-dir="S">S (S)</button>
+            <button class="btn dir-btn" data-dir="SE">SE (D)</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <button id="btn-manual-tp" class="btn btn-accent" type="button" aria-pressed="true" data-i18n="btnManualTpOn">Manual Teleport: On</button>
+            <button id="btn-toggle-yellow" class="btn" type="button" aria-pressed="true" data-i18n="btnYellowOn">Show All Moves: On</button>
+            <button id="btn-live-edit" class="btn admin-only" data-i18n="btnLiveEdit">Edit Live Board</button>
+            <button id="btn-undo" class="btn" disabled data-i18n="btnUndo">Undo</button>
+          </div>
+        </div>
+
+        <div id="live-edit-controls" class="controls-row admin-only hidden" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);">
+          <div class="editor-palette" role="group" aria-label="Live board brush">
+            <button class="btn live-tool-btn" data-live-tool="snow" data-i18n="brushSnow">Snow</button>
+            <button class="btn live-tool-btn active" data-live-tool="ice" data-i18n="brushIce">Ice</button>
+            <button class="btn live-tool-btn" data-live-tool="rock" data-i18n="brushRock">Rock</button>
+            <button class="btn live-tool-btn" data-live-tool="teleport" data-i18n="brushTeleport">Teleport</button>
+            <button class="btn live-tool-btn" data-live-tool="void" data-i18n="brushErase">Erase Hex</button>
+            <button class="btn live-tool-btn" data-live-tool="player" data-i18n="brushPlayer">Move Player</button>
+          </div>
+          <button id="btn-live-edit-done" class="btn btn-primary" data-i18n="btnLiveDone">Done Editing</button>
+        </div>
+
+        <div id="edit-controls" class="controls-row admin-only hidden">
+          <div class="editor-palette" role="group" aria-label="Map brush">
+            <button class="btn tool-btn active" data-tool="snow" data-i18n="brushSnow">Snow</button>
+            <button class="btn tool-btn" data-tool="rock" data-i18n="brushRock">Rock</button>
+            <button class="btn tool-btn" data-tool="teleport" data-i18n="brushTeleport">Teleport</button>
+            <button class="btn tool-btn" data-tool="void" data-i18n="brushErase">Erase Hex</button>
+            <button class="btn tool-btn" data-tool="start" data-i18n="brushStart">Set Start</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <label style="font-size:12px;color:var(--muted);font-weight:600;display:inline-flex;align-items:center;gap:4px;">
+              W <input id="cols-input" type="number" min="4" max="16" value="9" style="width:54px;padding:6px 8px;">
+            </label>
+            <label style="font-size:12px;color:var(--muted);font-weight:600;display:inline-flex;align-items:center;gap:4px;">
+              H <input id="rows-input" type="number" min="4" max="14" value="7" style="width:54px;padding:6px 8px;">
+            </label>
+            <button id="btn-clear-map" class="btn" data-i18n="btnFillSnow">Fill Snow</button>
+            <button id="btn-blank-map" class="btn" data-i18n="btnBlankCanvas">Blank Canvas</button>
+          </div>
+          <div class="level-save-row">
+            <input id="level-name-input" type="text" placeholder="Level name (e.g. Level 1)" aria-label="Level template name">
+            <button id="btn-save-level" class="btn btn-primary" data-i18n="btnSaveLevel">Save Level Template</button>
+          </div>
+        </div>
+
+        <div class="saved-levels-section">
+          <div class="saved-levels-header">
+            <h3 data-i18n="savedLevelsTitle">Saved Level Templates</h3>
+            <button id="btn-toggle-transfer" class="btn btn-sm admin-only" data-i18n="btnExportImport">Export / Import</button>
+          </div>
+          <div id="saved-levels-list" class="level-list">
+            <div class="level-empty" data-i18n="savedLevelsEmpty">No saved levels yet. Switch to Admin → Draw Map and click "Save Level Template" to add levels here.</div>
+          </div>
+          <div id="transfer-panel" class="transfer-panel admin-only hidden">
+            <textarea id="transfer-textarea" placeholder="Paste exported level templates JSON here to import..." aria-label="Level templates JSON"></textarea>
+            <div class="transfer-actions">
+              <button id="btn-copy-json" class="btn btn-sm" data-i18n="btnCopyJson">Copy JSON</button>
+              <button id="btn-download-json" class="btn btn-sm" data-i18n="btnDownloadJson">Download .json</button>
+              <button id="btn-import-json" class="btn btn-sm btn-primary" data-i18n="btnImportJson">Import JSON</button>
+              <span id="transfer-status" class="transfer-status"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="card admin-only">
+        <div class="panel-section">
+          <div class="card-header" style="margin-bottom:10px;">
+            <h2 class="card-title" data-i18n="optTitle">Move-Minimizing Optimizer</h2>
+          </div>
+
+          <div class="field-row">
+            <label for="trials-input" data-i18n="lblTrials">Sim Trials</label>
+            <input id="trials-input" type="number" min="10" max="300" step="10" value="60">
+          </div>
+
+          <div class="action-grid">
+            <button id="btn-animate" class="btn btn-primary" data-i18n="btnAnimate">Animate 1 Run</button>
+            <button id="btn-benchmark" class="btn btn-accent" data-i18n="btnBenchmark">Run Full Simulation</button>
+          </div>
+          <div style="margin-top:8px;display:flex;gap:8px;">
+            <button id="btn-replay-best" class="btn" style="flex:1;" disabled data-i18n="btnReplayBest">Replay Best Run Found</button>
+            <button id="btn-stop" class="btn hidden" data-i18n="btnStop">Stop</button>
+          </div>
+        </div>
+
+        <div class="panel-section" style="padding-top:14px;border-top:1px solid var(--border);">
+          <div class="card-header" style="margin-bottom:8px;">
+            <h3 class="card-title" style="font-size:14px;" data-i18n="heavyTitle">Heavy Run (Current Live State)</h3>
+            <button id="btn-auto-heavy" class="btn btn-sm" type="button" aria-pressed="false" data-i18n="btnAutoHeavyOff">Auto Heavy: Off</button>
+          </div>
+          <div class="field-row">
+            <label for="heavy-sims-input" data-i18n="lblHeavySims">Sims / Dir</label>
+            <input id="heavy-sims-input" type="number" min="10" max="100" step="10" value="60">
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;font-size:13px;">
+            <span style="color:var(--muted);font-weight:600;" data-i18n="heavyRecLabel">Recommended Direction</span>
+            <strong id="heavy-rec-value" style="color:#047857;font-size:14px;">—</strong>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <div class="card-header" style="margin-bottom:8px;">
+            <h3 class="card-title" style="font-size:14px;" data-i18n="benchTitle">Simulation Results (Min / Avg Moves)</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="thStrategy">Strategy</th>
+                  <th class="num" data-i18n="thMin">Min</th>
+                  <th class="num" data-i18n="thAvg">Avg</th>
+                  <th class="num" data-i18n="thMax">Max</th>
+                  <th class="num" data-i18n="thSolved">Solved</th>
+                </tr>
+              </thead>
+              <tbody id="results-body">
+                <tr>
+                  <td colspan="5" style="text-align:center;color:var(--muted);padding:16px;" data-i18n="benchEmpty">
+                    Run "Simulate All Strategies" to compare move counts across random teleport outcomes.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <div class="card-header" style="margin-bottom:8px;">
+            <h3 class="card-title" style="font-size:14px;" data-i18n="logTitle">Move Log</h3>
+          </div>
+          <div id="move-log" class="log-box">
+            <div class="log-entry" data-i18n="logReady">Ready. Slide in any of the 6 hex directions to clear snow.</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="win-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="win-modal-title">
+    <div class="modal-card">
+      <div class="modal-icon" aria-hidden="true">&#10003;</div>
+      <h2 id="win-modal-title" data-i18n="winModalTitle">Puzzle Complete!</h2>
+      <p id="win-modal-desc">All snow cleared in 0 moves.</p>
+      <div class="modal-actions">
+        <button id="btn-win-play-again" class="btn btn-primary" type="button" data-i18n="winModalPlayAgain">Play Again</button>
+        <button id="btn-win-close" class="btn" type="button" data-i18n="winModalClose">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const DIRS = [
+        { name: 'N',  dq:  0, dr: -1, key: 'w' },
+        { name: 'NE', dq:  1, dr: -1, key: 'e' },
+        { name: 'SE', dq:  1, dr:  0, key: 'd' },
+        { name: 'S',  dq:  0, dr:  1, key: 's' },
+        { name: 'SW', dq: -1, dr:  1, key: 'a' },
+        { name: 'NW', dq: -1, dr:  0, key: 'q' }
+      ];
+
+      const DIR_BY_NAME = Object.fromEntries(DIRS.map(d => [d.name, d]));
+      const DIR_BY_KEY = Object.fromEntries(DIRS.map(d => [d.key, d]));
+
+      const PRESETS = {
+        classic: {
+          radius: 3,
+          start: [0, 0],
+          rocks: [[1, -1], [-1, 1], [2, 0], [-2, 0], [0, -2], [1, 2]],
+          teleports: [[-1, -2], [2, -2], [-2, 2]]
+        },
+        portals: {
+          radius: 3,
+          start: [-3, 0],
+          rocks: [[0, -1], [0, 1], [-1, 0], [1, 0], [2, -1], [-2, 1]],
+          teleports: [[0, 0], [3, -2], [-2, -1], [1, 2]]
+        },
+        glacier: {
+          radius: 4,
+          start: [0, 0],
+          rocks: [[2, -2], [-2, 2], [1, 1], [-1, -1], [3, -1], [-3, 1], [0, -3], [0, 3]],
+          teleports: [[-2, -2], [2, 2], [3, -3], [-3, 3]]
+        }
+      };
+
+      const MAX_MOVES_LIMIT = 120;
+      const BEST_STRATEGY = 'beam';
+
+      // App state
+      let mode = 'play'; // 'play' | 'edit'
+      let brush = 'snow';
+      let liveEditMode = false;
+      let liveBrush = 'ice';
+      let manualTeleportMode = true;
+      let awaitingTeleportPick = false;
+      let showAvailableMoves = true;
+      let autoHeavySim = false;
+      let gridCols = 9;
+      let gridRows = 7;
+      let baseMap = new Map(); // key "q,r" -> 'snow' | 'rock' | 'teleport' | 'void'
+      let startPos = { q: 0, r: 0 };
+
+      // Live run state
+      let cells = new Map(); // key -> 'snow' | 'ice' | 'rock' | 'teleport'
+      let player = { q: 0, r: 0 };
+      let moveCount = 0;
+      let history = [];
+      let logEntries = [];
+      let hoveredDir = null;
+      let recommendedDir = null;
+      let hasShownWinModal = false;
+
+      // Animation & best run state
+      let animTimer = null;
+      let bestRunRecord = null; // { strategy, moves, steps: [{dir, tpTarget}] }
+
+      // Saved level templates
+      const STORAGE_KEY = 'hex_ice_slide_saved_levels_v1';
+      let savedLevels = [];
+      let activeSavedLevelId = null;
+
+      // DOM elements
+      const svg = document.getElementById('hex-board');
+      const statMoves = document.getElementById('stat-moves');
+      const statSnow = document.getElementById('stat-snow');
+      const statIce = document.getElementById('stat-ice');
+      const statWin = document.getElementById('stat-win');
+      const moveLogEl = document.getElementById('move-log');
+      const resultsBody = document.getElementById('results-body');
+      const modePlayBtn = document.getElementById('mode-play');
+      const modeEditBtn = document.getElementById('mode-edit');
+      const playControls = document.getElementById('play-controls');
+      const editControls = document.getElementById('edit-controls');
+      const modeHint = document.getElementById('mode-hint');
+      const presetSelect = document.getElementById('preset-select');
+      const trialsInput = document.getElementById('trials-input');
+      const btnReset = document.getElementById('btn-reset');
+      const btnUndo = document.getElementById('btn-undo');
+      const btnManualTp = document.getElementById('btn-manual-tp');
+      const btnToggleYellow = document.getElementById('btn-toggle-yellow');
+      const btnLiveEdit = document.getElementById('btn-live-edit');
+      const liveEditControls = document.getElementById('live-edit-controls');
+      const btnLiveEditDone = document.getElementById('btn-live-edit-done');
+      const btnClearMap = document.getElementById('btn-clear-map');
+      const btnBlankMap = document.getElementById('btn-blank-map');
+      const colsInput = document.getElementById('cols-input');
+      const rowsInput = document.getElementById('rows-input');
+      const btnAnimate = document.getElementById('btn-animate');
+      const btnBenchmark = document.getElementById('btn-benchmark');
+      const btnReplayBest = document.getElementById('btn-replay-best');
+      const btnStop = document.getElementById('btn-stop');
+      const levelNameInput = document.getElementById('level-name-input');
+      const btnSaveLevel = document.getElementById('btn-save-level');
+      const savedLevelsList = document.getElementById('saved-levels-list');
+      const winModal = document.getElementById('win-modal');
+      const winModalDesc = document.getElementById('win-modal-desc');
+      const btnWinPlayAgain = document.getElementById('btn-win-play-again');
+      const btnWinClose = document.getElementById('btn-win-close');
+
+      function openWinModal(moves, iceCount) {
+        hasShownWinModal = true;
+        if (currentLang === 'vi') {
+          winModalDesc.textContent = `Đã dọn sạch ${iceCount} ô băng sau ${moves} lượt đi.`;
+        } else {
+          winModalDesc.textContent = `Cleared all ${iceCount} ice blocks in ${moves} ${moves === 1 ? 'move' : 'moves'}.`;
+        }
+        winModal.classList.remove('hidden');
+      }
+
+      function closeWinModal() {
+        winModal.classList.add('hidden');
+      }
+
+      function keyOf(q, r) {
+        return q + ',' + r;
+      }
+
+      function parseKey(k) {
+        const parts = k.split(',');
+        return { q: Number(parts[0]), r: Number(parts[1]) };
+      }
+
+      function buildRectCanvasKeys(cols, rows) {
+        const keys = [];
+        const halfC = Math.floor(cols / 2);
+        const halfR = Math.floor(rows / 2);
+        for (let col = 0; col < cols; col++) {
+          const q = col - halfC;
+          for (let row = 0; row < rows; row++) {
+            const r = (row - halfR) - Math.floor(q / 2);
+            keys.push(keyOf(q, r));
+          }
+        }
+        return keys;
+      }
+
+      function loadPreset(name) {
+        stopAnimation();
+        const p = PRESETS[name] || PRESETS.classic;
+        gridCols = p.radius * 2 + 3;
+        gridRows = p.radius * 2 + 1;
+        colsInput.value = String(gridCols);
+        rowsInput.value = String(gridRows);
+        baseMap = new Map();
+        for (const k of buildRectCanvasKeys(gridCols, gridRows)) {
+          baseMap.set(k, 'void');
+        }
+        for (let q = -p.radius; q <= p.radius; q++) {
+          for (let r = -p.radius; r <= p.radius; r++) {
+            if (Math.abs(q + r) <= p.radius) {
+              baseMap.set(keyOf(q, r), 'snow');
+            }
+          }
+        }
+        p.rocks.forEach(([q, r]) => {
+          if (baseMap.has(keyOf(q, r))) baseMap.set(keyOf(q, r), 'rock');
+        });
+        p.teleports.forEach(([q, r]) => {
+          if (baseMap.has(keyOf(q, r))) baseMap.set(keyOf(q, r), 'teleport');
+        });
+        startPos = { q: p.start[0], r: p.start[1] };
+        baseMap.set(keyOf(startPos.q, startPos.r), 'snow');
+        bestRunRecord = null;
+        btnReplayBest.disabled = true;
+        resultsBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px;">Run "Simulate All Strategies" to compare move counts across random teleport outcomes.</td></tr>';
+        resetRun();
+      }
+
+      function createRunState() {
+        const c = new Map();
+        for (const [k, v] of baseMap.entries()) {
+          if (v !== 'void') c.set(k, v);
+        }
+        const sk = keyOf(startPos.q, startPos.r);
+        if (!c.has(sk) || c.get(sk) !== 'snow') {
+          c.set(sk, 'snow');
+          baseMap.set(sk, 'snow');
+        }
+        c.set(sk, 'ice');
+        return {
+          cells: c,
+          player: { q: startPos.q, r: startPos.r },
+          moves: 0
+        };
+      }
+
+      function resetRun() {
+        stopAnimation();
+        awaitingTeleportPick = false;
+        hasShownWinModal = false;
+        closeWinModal();
+        const st = createRunState();
+        cells = st.cells;
+        player = st.player;
+        moveCount = 0;
+        history = [];
+        logEntries = ['Run reset. Start at (' + player.q + ', ' + player.r + ').'];
+        renderAll();
+      }
+
+      function countByType(mapCells) {
+        let snow = 0, ice = 0;
+        for (const v of mapCells.values()) {
+          if (v === 'snow') snow++;
+          else if (v === 'ice') ice++;
+        }
+        return { snow, ice };
+      }
+
+      function getSnowKeys(mapCells) {
+        const list = [];
+        for (const [k, v] of mapCells.entries()) {
+          if (v === 'snow') list.push(k);
+        }
+        return list;
+      }
+
+      // Pure slide simulation on a state object; does not mutate input if clone=true
+      function simulateSlide(state, dir, forcedTpKey = null, deferTeleport = false) {
+        const nextCells = new Map(state.cells);
+        let cq = state.player.q;
+        let cr = state.player.r;
+        const path = [];
+        let converted = 0;
+        let hitTeleport = false;
+        let tpTarget = null;
+
+        while (true) {
+          const nq = cq + dir.dq;
+          const nr = cr + dir.dr;
+          const nk = keyOf(nq, nr);
+          if (!nextCells.has(nk)) break;
+          const tile = nextCells.get(nk);
+          if (tile === 'rock') break;
+
+          cq = nq;
+          cr = nr;
+          path.push({ q: cq, r: cr });
+
+          if (tile === 'snow') {
+            nextCells.set(nk, 'ice');
+            converted++;
+          } else if (tile === 'teleport') {
+            hitTeleport = true;
+            break;
+          }
+        }
+
+        if (path.length === 0) {
+          return null; // blocked immediately
+        }
+
+        if (hitTeleport && !deferTeleport) {
+          const snowList = getSnowKeys(nextCells);
+          if (snowList.length > 0) {
+            const chosenKey = (forcedTpKey && nextCells.get(forcedTpKey) === 'snow')
+              ? forcedTpKey
+              : snowList[Math.floor(Math.random() * snowList.length)];
+            tpTarget = chosenKey;
+            const pos = parseKey(chosenKey);
+            cq = pos.q;
+            cr = pos.r;
+            nextCells.set(chosenKey, 'ice');
+            converted++;
+          }
+        }
+
+        return {
+          state: {
+            cells: nextCells,
+            player: { q: cq, r: cr },
+            moves: state.moves + 1
+          },
+          path,
+          converted,
+          hitTeleport,
+          tpTarget
+        };
+      }
+
+      function getSlidePreview(state, dir) {
+        let cq = state.player.q;
+        let cr = state.player.r;
+        const path = [];
+        while (true) {
+          const nq = cq + dir.dq;
+          const nr = cr + dir.dr;
+          const nk = keyOf(nq, nr);
+          if (!state.cells.has(nk)) break;
+          const tile = state.cells.get(nk);
+          if (tile === 'rock') break;
+          cq = nq;
+          cr = nr;
+          path.push(nk);
+          if (tile === 'teleport') break;
+        }
+        return path;
+      }
+
+      function applyMove(dir, forcedTpKey = null) {
+        if (awaitingTeleportPick) return false;
+        const current = { cells, player, moves: moveCount };
+        const deferTp = manualTeleportMode && !forcedTpKey && !animTimer;
+        const res = simulateSlide(current, dir, forcedTpKey, deferTp);
+        if (!res) return false;
+
+        history.push({
+          cells: new Map(cells),
+          player: { ...player },
+          moves: moveCount
+        });
+
+        cells = res.state.cells;
+        player = res.state.player;
+        moveCount = res.state.moves;
+
+        let msg = `Move ${moveCount}: Slide ${dir.name} (${res.path.length} hexes, +${res.converted} ice)`;
+        if (res.hitTeleport && deferTp && countByType(cells).snow > 0) {
+          awaitingTeleportPick = true;
+          msg += ' -> Teleport (pick Snow hex)';
+        } else if (res.hitTeleport && res.tpTarget) {
+          msg += ` -> Teleport to (${res.tpTarget})`;
+        }
+        logEntries.unshift(msg);
+        if (logEntries.length > 60) logEntries.pop();
+
+        renderAll();
+        return true;
+      }
+
+      function completeManualTeleport(k) {
+        if (!awaitingTeleportPick || cells.get(k) !== 'snow') return;
+        const pos = parseKey(k);
+        cells.set(k, 'ice');
+        player = pos;
+        awaitingTeleportPick = false;
+        logEntries.unshift(`-> Manual Teleport to (${pos.q}, ${pos.r})`);
+        if (logEntries.length > 60) logEntries.pop();
+        renderAll();
+      }
+
+      // ---- Optimizer Strategies ----
+
+      function scoreState(state, convertedNow) {
+        const { snow } = countByType(state.cells);
+        if (snow === 0) return 100000 - state.moves * 100;
+        // Favor fewer snow remaining, plus immediate conversion, plus having good next moves
+        let bestNext = 0;
+        for (const d of DIRS) {
+          let cq = state.player.q, cr = state.player.r, gain = 0, steps = 0;
+          while (true) {
+            const nq = cq + d.dq, nr = cr + d.dr;
+            const nk = keyOf(nq, nr);
+            if (!state.cells.has(nk)) break;
+            const t = state.cells.get(nk);
+            if (t === 'rock') break;
+            cq = nq; cr = nr; steps++;
+            if (t === 'snow') gain++;
+            if (t === 'teleport') { gain += 1.2; break; }
+          }
+          if (steps > 0 && gain > bestNext) bestNext = gain;
+        }
+        return -snow * 10 + convertedNow * 2 + bestNext * 1.5;
+      }
+
+      function chooseMoveGreedy(state) {
+        let bestDir = null;
+        let bestScore = -Infinity;
+        for (const d of DIRS) {
+          const res = simulateSlide(state, d);
+          if (!res) continue;
+          // Prefer converting snow; if teleport, treat as +1.1 snow
+          const score = res.converted + (res.hitTeleport ? 0.2 : 0) + Math.random() * 0.05;
+          if (score > bestScore) {
+            bestScore = score;
+            bestDir = d;
+          }
+        }
+        return bestDir;
+      }
+
+      function chooseMoveLookahead(state) {
+        let bestDir = null;
+        let bestVal = -Infinity;
+        for (const d1 of DIRS) {
+          const r1 = simulateSlide(state, d1);
+          if (!r1) continue;
+          const s1 = countByType(r1.state.cells).snow;
+          if (s1 === 0) return d1;
+
+          // If teleport, sample 3 outcomes and average
+          let val = 0;
+          const samples = r1.hitTeleport ? 3 : 1;
+          for (let k = 0; k < samples; k++) {
+            const sampleRes = (k === 0) ? r1 : simulateSlide(state, d1);
+            let bestSecond = -Infinity;
+            for (const d2 of DIRS) {
+              const r2 = simulateSlide(sampleRes.state, d2);
+              if (!r2) continue;
+              const sc = scoreState(r2.state, sampleRes.converted + r2.converted);
+              if (sc > bestSecond) bestSecond = sc;
+            }
+            val += (bestSecond === -Infinity ? scoreState(sampleRes.state, sampleRes.converted) : bestSecond);
+          }
+          val = val / samples + Math.random() * 0.05;
+          if (val > bestVal) {
+            bestVal = val;
+            bestDir = d1;
+          }
+        }
+        return bestDir;
+      }
+
+      function chooseMoveBeam(state) {
+        // 3-ply beam search (width 8) with teleport sampling
+        const BEAM_WIDTH = 8;
+        const DEPTH = 3;
+        let frontier = [];
+
+        for (const d of DIRS) {
+          const r = simulateSlide(state, d);
+          if (!r) continue;
+          if (countByType(r.state.cells).snow === 0) return d;
+          frontier.push({
+            firstDir: d,
+            state: r.state,
+            score: scoreState(r.state, r.converted)
+          });
+        }
+
+        if (frontier.length === 0) return null;
+
+        for (let depth = 1; depth < DEPTH; depth++) {
+          const nextFrontier = [];
+          for (const node of frontier) {
+            for (const d of DIRS) {
+              const r = simulateSlide(node.state, d);
+              if (!r) continue;
+              const snowLeft = countByType(r.state.cells).snow;
+              const sc = snowLeft === 0
+                ? 100000 - r.state.moves * 100
+                : scoreState(r.state, r.converted);
+              nextFrontier.push({
+                firstDir: node.firstDir,
+                state: r.state,
+                score: sc
+              });
+            }
+          }
+          if (nextFrontier.length === 0) break;
+          nextFrontier.sort((a, b) => b.score - a.score);
+          frontier = nextFrontier.slice(0, BEAM_WIDTH);
+          if (frontier[0].score > 50000) break;
+        }
+
+        frontier.sort((a, b) => b.score - a.score);
+        return frontier[0].firstDir;
+      }
+
+      function chooseMoveRandom(state) {
+        const valid = [];
+        for (const d of DIRS) {
+          if (getSlidePreview(state, d).length > 0) valid.push(d);
+        }
+        if (valid.length === 0) return null;
+        return valid[Math.floor(Math.random() * valid.length)];
+      }
+
+      function pickMove(strategy, state) {
+        if (strategy === 'beam') return chooseMoveBeam(state);
+        if (strategy === 'lookahead') return chooseMoveLookahead(state);
+        if (strategy === 'greedy') return chooseMoveGreedy(state);
+        return chooseMoveRandom(state);
+      }
+
+      function runFullSimulation(strategy) {
+        let st = createRunState();
+        const steps = [];
+        while (countByType(st.cells).snow > 0 && st.moves < MAX_MOVES_LIMIT) {
+          const dir = pickMove(strategy, st);
+          if (!dir) break;
+          const res = simulateSlide(st, dir);
+          if (!res) break;
+          steps.push({ dirName: dir.name, tpTarget: res.tpTarget });
+          st = res.state;
+        }
+        const solved = countByType(st.cells).snow === 0;
+        return { solved, moves: st.moves, steps };
+      }
+
+      function stopAnimation() {
+        if (animTimer) {
+          clearInterval(animTimer);
+          animTimer = null;
+        }
+        btnStop.classList.add('hidden');
+        btnAnimate.disabled = false;
+        btnBenchmark.disabled = false;
+      }
+
+      function playRecordedSteps(steps, label) {
+        stopAnimation();
+        resetRun();
+        logEntries.unshift(`Animating: ${label} (${steps.length} moves)`);
+        renderLog();
+
+        let idx = 0;
+        btnStop.classList.remove('hidden');
+        btnAnimate.disabled = true;
+        btnBenchmark.disabled = true;
+
+        animTimer = setInterval(() => {
+          if (idx >= steps.length) {
+            stopAnimation();
+            return;
+          }
+          const step = steps[idx++];
+          applyMove(DIR_BY_NAME[step.dirName], step.tpTarget);
+        }, 320);
+      }
+
+      function runBenchmark() {
+        stopAnimation();
+        const trials = Math.max(10, Math.min(300, Number(trialsInput.value) || 60));
+        trialsInput.value = trials;
+
+        const strategies = [
+          { id: BEST_STRATEGY, name: 'Best Optimizer (Beam Search)' }
+        ];
+
+        const summary = [];
+        let overallBest = null;
+
+        for (const strat of strategies) {
+          let solvedCount = 0;
+          let sumMoves = 0;
+          let minMoves = Infinity;
+          let maxMoves = 0;
+
+          for (let i = 0; i < trials; i++) {
+            const run = runFullSimulation(strat.id);
+            if (run.solved) {
+              solvedCount++;
+              sumMoves += run.moves;
+              if (run.moves < minMoves) {
+                minMoves = run.moves;
+                if (!overallBest || run.moves < overallBest.moves) {
+                  overallBest = {
+                    strategy: strat.name,
+                    moves: run.moves,
+                    steps: run.steps
+                  };
+                }
+              }
+              if (run.moves > maxMoves) maxMoves = run.moves;
+            }
+          }
+
+          summary.push({
+            name: strat.name,
+            min: solvedCount > 0 ? minMoves : null,
+            avg: solvedCount > 0 ? (sumMoves / solvedCount) : null,
+            max: solvedCount > 0 ? maxMoves : null,
+            rate: Math.round((solvedCount / trials) * 100)
+          });
+        }
+
+        // Find best avg for highlight
+        let bestAvg = Infinity;
+        summary.forEach(s => {
+          if (s.avg !== null && s.avg < bestAvg) bestAvg = s.avg;
+        });
+
+        resultsBody.innerHTML = summary.map(s => {
+          const isBest = s.avg !== null && s.avg === bestAvg;
+          return `<tr class="${isBest ? 'best-row' : ''}">
+            <td>${s.name}</td>
+            <td class="num">${s.min !== null ? s.min : '—'}</td>
+            <td class="num">${s.avg !== null ? s.avg.toFixed(1) : '—'}</td>
+            <td class="num">${s.max !== null ? s.max : '—'}</td>
+            <td class="num">${s.rate}%</td>
+          </tr>`;
+        }).join('');
+
+        if (overallBest) {
+          bestRunRecord = overallBest;
+          btnReplayBest.disabled = false;
+          btnReplayBest.textContent = `Replay Best (${overallBest.moves} moves)`;
+        } else {
+          bestRunRecord = null;
+          btnReplayBest.disabled = true;
+          btnReplayBest.textContent = 'Replay Best Run Found';
+        }
+      }
+
+      // ---- SVG Rendering ----
+
+      function axialToPixel(q, r, size) {
+        const x = size * (1.5 * q);
+        const y = size * ((Math.sqrt(3) / 2) * q + Math.sqrt(3) * r);
+        return { x, y };
+      }
+
+      function hexPoints(cx, cy, size) {
+        const pts = [];
+        for (let i = 0; i < 6; i++) {
+          const angle = (Math.PI / 180) * (60 * i);
+          pts.push((cx + size * Math.cos(angle)).toFixed(1) + ',' + (cy + size * Math.sin(angle)).toFixed(1));
+        }
+        return pts.join(' ');
+      }
+
+      function getReachableDirMap() {
+        // Maps first-step or endpoint hex keys to direction for click-to-slide
+        const map = new Map();
+        const st = { cells, player, moves: moveCount };
+        for (const d of DIRS) {
+          const path = getSlidePreview(st, d);
+          path.forEach(k => map.set(k, d));
+        }
+        return map;
+      }
+
+      function renderBoard() {
+        const size = 28;
+        let currentMap;
+        if (mode === 'edit') {
+          currentMap = baseMap;
+        } else if (liveEditMode) {
+          currentMap = new Map();
+          for (const k of baseMap.keys()) {
+            currentMap.set(k, cells.has(k) ? cells.get(k) : 'void');
+          }
+          for (const [k, v] of cells.entries()) {
+            if (!currentMap.has(k)) currentMap.set(k, v);
+          }
+        } else {
+          currentMap = cells;
+        }
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const k of currentMap.keys()) {
+          const { q, r } = parseKey(k);
+          const { x, y } = axialToPixel(q, r, size);
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+        if (!isFinite(minX)) {
+          minX = -100; maxX = 100; minY = -100; maxY = 100;
+        }
+        const pad = size * 1.45;
+        const vbX = (minX - pad).toFixed(1);
+        const vbY = (minY - pad).toFixed(1);
+        const vbW = Math.max(220, maxX - minX + pad * 2).toFixed(1);
+        const vbH = Math.max(200, maxY - minY + pad * 2).toFixed(1);
+        svg.setAttribute('viewBox', `${vbX} ${vbY} ${vbW} ${vbH}`);
+
+        const reachableMap = (mode === 'play' && !awaitingTeleportPick && !liveEditMode)
+          ? getReachableDirMap()
+          : new Map();
+        const previewSet = new Set(
+          (mode === 'play' && !awaitingTeleportPick && !liveEditMode && hoveredDir)
+            ? getSlidePreview({ cells, player, moves: moveCount }, hoveredDir)
+            : []
+        );
+        const recommendedPath = (mode === 'play' && !awaitingTeleportPick && recommendedDir && !animTimer)
+          ? getSlidePreview({ cells, player, moves: moveCount }, recommendedDir)
+          : [];
+        const recommendedSet = new Set(recommendedPath);
+
+        let html = '';
+
+        for (const [k, tile] of currentMap.entries()) {
+          const { q, r } = parseKey(k);
+          const { x, y } = axialToPixel(q, r, size);
+          const pts = hexPoints(x, y, size - 1.8);
+          const isReachable = mode === 'play' && reachableMap.has(k);
+          const isPreview = previewSet.has(k);
+          const isRecommended = recommendedSet.has(k);
+          const isTpTarget = mode === 'play' && awaitingTeleportPick && tile === 'snow';
+
+          let cls = 'hex-cell hex-' + tile;
+          if (isTpTarget) cls += ' hex-tp-target';
+          else if (isPreview) cls += ' hex-preview';
+          else if (isRecommended) cls += ' hex-recommended';
+          else if (showAvailableMoves && isReachable) cls += ' hex-reachable';
+
+          html += `<g class="${cls}" data-key="${k}">`;
+          html += `<polygon class="hex-poly" points="${pts}" />`;
+
+          if (tile === 'snow') {
+            html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="#cbd5e1" />`;
+          } else if (tile === 'rock') {
+            html += `<polygon points="${hexPoints(x, y, size * 0.42)}" fill="#475569" stroke="#1e293b" stroke-width="1" />`;
+          } else if (tile === 'teleport') {
+            html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(size * 0.42).toFixed(1)}" fill="none" stroke="#ddd6fe" stroke-width="2.5" stroke-dasharray="4 3" />`;
+            html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="#ffffff" />`;
+          }
+
+          if (mode === 'edit' && q === startPos.q && r === startPos.r) {
+            html += `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">START</text>`;
+          }
+
+          html += `</g>`;
+        }
+
+        // Green strategy direction arrow & Player token in play mode
+        if (mode === 'play') {
+          const p = axialToPixel(player.q, player.r, size);
+          if (recommendedPath.length > 0) {
+            const endPos = parseKey(recommendedPath[recommendedPath.length - 1]);
+            const ep = axialToPixel(endPos.q, endPos.r, size);
+            const dx = ep.x - p.x;
+            const dy = ep.y - p.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const ux = dx / len;
+            const uy = dy / len;
+            const startX = p.x + ux * (size * 0.45);
+            const startY = p.y + uy * (size * 0.45);
+            const tipX = ep.x;
+            const tipY = ep.y;
+            const headLen = 11;
+            const headW = 6;
+            const baseX = tipX - ux * headLen;
+            const baseY = tipY - uy * headLen;
+            const leftX = baseX - uy * headW;
+            const leftY = baseY + ux * headW;
+            const rightX = baseX + uy * headW;
+            const rightY = baseY - ux * headW;
+            html += `<g pointer-events="none">
+              <line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${baseX.toFixed(1)}" y2="${baseY.toFixed(1)}" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 4" />
+              <polygon points="${tipX.toFixed(1)},${tipY.toFixed(1)} ${leftX.toFixed(1)},${leftY.toFixed(1)} ${rightX.toFixed(1)},${rightY.toFixed(1)}" fill="#10b981" />
+            </g>`;
+          }
+          html += `<g pointer-events="none">
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(size * 0.38).toFixed(1)}" fill="#f59e0b" stroke="#ffffff" stroke-width="3" />
+          </g>`;
+        }
+
+        svg.innerHTML = html;
+
+        // Attach hex click / hover handlers
+        svg.querySelectorAll('.hex-cell').forEach(el => {
+          const k = el.getAttribute('data-key');
+          el.addEventListener('click', () => {
+            if (mode === 'edit') {
+              handleEditClick(k);
+            } else if (awaitingTeleportPick && !animTimer) {
+              completeManualTeleport(k);
+            } else if (liveEditMode && !animTimer) {
+              handleLiveEditClick(k);
+            } else if (!animTimer) {
+              const dir = reachableMap.get(k);
+              if (dir && countByType(cells).snow > 0) {
+                hoveredDir = null;
+                applyMove(dir);
+              }
+            }
+          });
+          el.addEventListener('mouseenter', () => {
+            if (mode === 'play' && !liveEditMode && !awaitingTeleportPick && !animTimer) {
+              const dir = reachableMap.get(k) || null;
+              if (dir !== hoveredDir) {
+                hoveredDir = dir;
+                renderBoard();
+              }
+            }
+          });
+        });
+      }
+
+      svg.addEventListener('mouseleave', () => {
+        if (hoveredDir) {
+          hoveredDir = null;
+          renderBoard();
+        }
+      });
+
+      function handleEditClick(k) {
+        const pos = parseKey(k);
+        if (brush === 'start') {
+          startPos = pos;
+          baseMap.set(k, 'snow');
+        } else {
+          if (pos.q === startPos.q && pos.r === startPos.r && brush !== 'snow') {
+            return; // keep start hex as snow
+          }
+          baseMap.set(k, brush);
+        }
+        bestRunRecord = null;
+        btnReplayBest.disabled = true;
+        renderBoard();
+      }
+
+      function setLiveEditMode(enabled) {
+        liveEditMode = enabled;
+        hoveredDir = null;
+        liveEditControls.classList.toggle('hidden', !enabled);
+        btnLiveEdit.classList.toggle('btn-primary', enabled);
+        btnLiveEdit.textContent = enabled ? 'Editing Live Board' : 'Edit Live Board';
+        if (mode === 'play') {
+          modeHint.textContent = enabled
+            ? 'Click any hex to paint Snow, Ice, Rock, Teleport, Erase, or Move Player mid-game'
+            : 'Click a highlighted direction or use the pad below';
+          renderAll();
+        }
+      }
+
+      function handleLiveEditClick(k) {
+        const pos = parseKey(k);
+        const pk = keyOf(player.q, player.r);
+        if (liveBrush === 'player') {
+          if (!cells.has(k) || cells.get(k) === 'rock') {
+            cells.set(k, 'ice');
+          } else if (cells.get(k) === 'snow') {
+            cells.set(k, 'ice');
+          }
+          player = pos;
+          logEntries.unshift(`Live edit: Moved player to (${pos.q}, ${pos.r})`);
+        } else if (liveBrush === 'void') {
+          if (k === pk) return; // keep player's current hex
+          cells.delete(k);
+        } else {
+          if (k === pk && liveBrush === 'rock') return; // don't place rock under player
+          cells.set(k, liveBrush);
+        }
+        if (logEntries.length > 60) logEntries.pop();
+        renderAll();
+      }
+
+      function renderLog() {
+        moveLogEl.innerHTML = logEntries.map(e => `<div class="log-entry">${e}</div>`).join('');
+      }
+
+      function renderAll() {
+        const counts = countByType(cells);
+        statMoves.textContent = moveCount;
+        statSnow.textContent = counts.snow;
+        statIce.textContent = counts.ice;
+        statWin.classList.toggle('hidden', counts.snow > 0);
+        btnUndo.disabled = history.length === 0 || !!animTimer;
+
+        if (mode === 'play' && !animTimer && !awaitingTeleportPick && counts.snow > 0) {
+          recommendedDir = autoHeavySim
+            ? runHeavyLiveSimulation(true)
+            : pickMove(BEST_STRATEGY, { cells, player, moves: moveCount });
+        } else {
+          recommendedDir = null;
+        }
+
+        document.querySelectorAll('.dir-btn').forEach(btn => {
+          const isRec = !!(recommendedDir && btn.getAttribute('data-dir') === recommendedDir.name);
+          btn.classList.toggle('recommended', isRec);
+          btn.disabled = awaitingTeleportPick;
+        });
+
+        if (mode === 'play') {
+          const dict = I18N[currentLang] || I18N.en;
+          if (awaitingTeleportPick) {
+            modeHint.textContent = dict.hintPickTp;
+          } else if (liveEditMode) {
+            modeHint.textContent = dict.hintLiveEdit;
+          } else {
+            modeHint.textContent = dict.hintPlay;
+          }
+        }
+
+        renderBoard();
+        renderLog();
+
+        if (mode === 'play' && !liveEditMode && counts.snow === 0 && moveCount > 0 && !hasShownWinModal) {
+          openWinModal(moveCount, counts.ice);
+        }
+      }
+
+      // ---- Event Listeners ----
+
+      modePlayBtn.addEventListener('click', () => {
+        mode = 'play';
+        modePlayBtn.classList.add('active');
+        modeEditBtn.classList.remove('active');
+        playControls.classList.remove('hidden');
+        editControls.classList.add('hidden');
+        modeHint.textContent = 'Click a highlighted direction or use the pad below';
+        resetRun();
+      });
+
+      modeEditBtn.addEventListener('click', () => {
+        stopAnimation();
+        if (liveEditMode) setLiveEditMode(false);
+        mode = 'edit';
+        modeEditBtn.classList.add('active');
+        modePlayBtn.classList.remove('active');
+        editControls.classList.remove('hidden');
+        playControls.classList.add('hidden');
+        modeHint.textContent = 'Click a hex to apply Snow, Rock, Teleport, Erase, or Set Start';
+        renderBoard();
+      });
+
+      btnLiveEdit.addEventListener('click', () => {
+        if (mode !== 'play' || animTimer) return;
+        setLiveEditMode(!liveEditMode);
+      });
+
+      btnLiveEditDone.addEventListener('click', () => {
+        setLiveEditMode(false);
+      });
+
+      document.querySelectorAll('.live-tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          liveBrush = btn.getAttribute('data-live-tool');
+          document.querySelectorAll('.live-tool-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          brush = btn.getAttribute('data-tool');
+          document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+
+      document.querySelectorAll('.dir-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (mode !== 'play' || animTimer || countByType(cells).snow === 0) return;
+          const dir = DIR_BY_NAME[btn.getAttribute('data-dir')];
+          if (dir) applyMove(dir);
+        });
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (mode !== 'play' || animTimer) return;
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+        const dir = DIR_BY_KEY[e.key.toLowerCase()];
+        if (dir && countByType(cells).snow > 0) {
+          applyMove(dir);
+        }
+      });
+
+      presetSelect.addEventListener('change', () => {
+        const val = presetSelect.value;
+        if (val.startsWith('saved:')) {
+          loadSavedLevel(val.slice(6));
+        } else {
+          activeSavedLevelId = null;
+          loadPreset(val);
+          renderSavedLevels();
+        }
+      });
+      btnReset.addEventListener('click', resetRun);
+
+      btnUndo.addEventListener('click', () => {
+        if (history.length === 0 || animTimer) return;
+        awaitingTeleportPick = false;
+        const prev = history.pop();
+        cells = prev.cells;
+        player = prev.player;
+        moveCount = prev.moves;
+        logEntries.unshift('Undid last move.');
+        renderAll();
+      });
+
+      function updateManualTpButton() {
+        const dict = I18N[currentLang] || I18N.en;
+        btnManualTp.classList.toggle('btn-accent', manualTeleportMode);
+        btnManualTp.setAttribute('aria-pressed', String(manualTeleportMode));
+        btnManualTp.textContent = manualTeleportMode ? dict.btnManualTpOn : dict.btnManualTpOff;
+      }
+
+      btnManualTp.addEventListener('click', () => {
+        manualTeleportMode = !manualTeleportMode;
+        if (!manualTeleportMode && awaitingTeleportPick) {
+          const snowList = getSnowKeys(cells);
+          if (snowList.length > 0) {
+            completeManualTeleport(snowList[Math.floor(Math.random() * snowList.length)]);
+          } else {
+            awaitingTeleportPick = false;
+            renderAll();
+          }
+        }
+        updateManualTpButton();
+      });
+
+      function updateToggleYellowButton() {
+        const dict = I18N[currentLang] || I18N.en;
+        btnToggleYellow.setAttribute('aria-pressed', String(showAvailableMoves));
+        btnToggleYellow.textContent = showAvailableMoves ? dict.btnYellowOn : dict.btnYellowOff;
+      }
+
+      btnToggleYellow.addEventListener('click', () => {
+        showAvailableMoves = !showAvailableMoves;
+        updateToggleYellowButton();
+        renderBoard();
+      });
+
+      btnClearMap.addEventListener('click', () => {
+        for (const k of baseMap.keys()) {
+          baseMap.set(k, 'snow');
+        }
+        bestRunRecord = null;
+        btnReplayBest.disabled = true;
+        renderBoard();
+      });
+
+      btnBlankMap.addEventListener('click', () => {
+        for (const k of baseMap.keys()) {
+          baseMap.set(k, 'void');
+        }
+        startPos = { q: 0, r: 0 };
+        baseMap.set(keyOf(0, 0), 'snow');
+        bestRunRecord = null;
+        btnReplayBest.disabled = true;
+        renderBoard();
+      });
+
+      function resizeCanvas() {
+        gridCols = Math.max(4, Math.min(16, Number(colsInput.value) || 9));
+        gridRows = Math.max(4, Math.min(14, Number(rowsInput.value) || 7));
+        colsInput.value = String(gridCols);
+        rowsInput.value = String(gridRows);
+        const nextMap = new Map();
+        for (const k of buildRectCanvasKeys(gridCols, gridRows)) {
+          nextMap.set(k, baseMap.has(k) ? baseMap.get(k) : 'void');
+        }
+        baseMap = nextMap;
+        const sk = keyOf(startPos.q, startPos.r);
+        if (!baseMap.has(sk)) {
+          startPos = { q: 0, r: 0 };
+        }
+        if (baseMap.get(keyOf(startPos.q, startPos.r)) === 'void') {
+          baseMap.set(keyOf(startPos.q, startPos.r), 'snow');
+        }
+        bestRunRecord = null;
+        btnReplayBest.disabled = true;
+        renderBoard();
+      }
+
+      colsInput.addEventListener('change', resizeCanvas);
+      rowsInput.addEventListener('change', resizeCanvas);
+
+      btnAnimate.addEventListener('click', () => {
+        if (mode !== 'play') modePlayBtn.click();
+        const run = runFullSimulation(BEST_STRATEGY);
+        playRecordedSteps(run.steps, 'Best Optimizer');
+      });
+
+      btnBenchmark.addEventListener('click', () => {
+        if (mode !== 'play') modePlayBtn.click();
+        runBenchmark();
+      });
+
+      btnReplayBest.addEventListener('click', () => {
+        if (!bestRunRecord) return;
+        if (mode !== 'play') modePlayBtn.click();
+        playRecordedSteps(bestRunRecord.steps, `Best Run (${bestRunRecord.strategy})`);
+      });
+
+      btnStop.addEventListener('click', stopAnimation);
+
+      // ---- Saved Level Templates ----
+
+      function loadSavedLevelsFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) savedLevels = parsed;
+          }
+        } catch (e) {
+          // Storage unavailable in sandbox; keep in-memory
+        }
+      }
+
+      function persistSavedLevels() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(savedLevels));
+        } catch (e) {
+          // Best-effort only
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function syncPresetDropdown() {
+        const existingGroup = presetSelect.querySelector('optgroup[data-saved="true"]');
+        if (existingGroup) existingGroup.remove();
+        if (savedLevels.length === 0) return;
+
+        const group = document.createElement('optgroup');
+        group.label = 'Saved Level Templates';
+        group.setAttribute('data-saved', 'true');
+        savedLevels.forEach(lvl => {
+          const opt = document.createElement('option');
+          opt.value = 'saved:' + lvl.id;
+          opt.textContent = lvl.name;
+          group.appendChild(opt);
+        });
+        presetSelect.appendChild(group);
+        if (activeSavedLevelId) {
+          presetSelect.value = 'saved:' + activeSavedLevelId;
+        }
+      }
+
+      function renderSavedLevels() {
+        syncPresetDropdown();
+        if (savedLevels.length === 0) {
+          savedLevelsList.innerHTML = '<div class="level-empty">No saved levels yet. Switch to Draw Map and click "Save Level Template" to build your level list.</div>';
+          return;
+        }
+
+        savedLevelsList.innerHTML = savedLevels.map(lvl => {
+          let snow = 0, rocks = 0, teleports = 0;
+          lvl.tiles.forEach(([, v]) => {
+            if (v === 'snow') snow++;
+            else if (v === 'rock') rocks++;
+            else if (v === 'teleport') teleports++;
+          });
+          const isActive = lvl.id === activeSavedLevelId;
+          return `<div class="level-item ${isActive ? 'active' : ''}" data-level-id="${lvl.id}">
+            <div class="level-item-info">
+              <span class="level-item-name">${escapeHtml(lvl.name)}</span>
+              <span class="level-item-meta">${snow} snow · ${rocks} rock · ${teleports} teleport</span>
+            </div>
+            <div class="level-item-actions">
+              <button class="btn btn-sm btn-primary" data-action="load" data-id="${lvl.id}">${currentLang === 'vi' ? 'Chơi' : 'Play'}</button>
+              <button class="btn btn-sm admin-only" data-action="delete" data-id="${lvl.id}">${currentLang === 'vi' ? 'Xóa' : 'Delete'}</button>
+            </div>
+          </div>`;
+        }).join('');
+
+        savedLevelsList.querySelectorAll('button[data-action]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-id');
+            if (btn.getAttribute('data-action') === 'load') {
+              loadSavedLevel(id);
+            } else if (btn.getAttribute('data-action') === 'delete') {
+              deleteSavedLevel(id);
+            }
+          });
+        });
+      }
+
+      function saveCurrentAsLevelTemplate() {
+        const name = levelNameInput.value.trim() || ('Level ' + (savedLevels.length + 1));
+        const id = 'lvl_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+        const template = {
+          id,
+          name,
+          cols: gridCols,
+          rows: gridRows,
+          startPos: { q: startPos.q, r: startPos.r },
+          tiles: Array.from(baseMap.entries())
+        };
+        savedLevels.push(template);
+        activeSavedLevelId = id;
+        levelNameInput.value = '';
+        persistSavedLevels();
+        renderSavedLevels();
+      }
+
+      function loadSavedLevel(id) {
+        const lvl = savedLevels.find(l => l.id === id);
+        if (!lvl) return;
+        stopAnimation();
+        gridCols = lvl.cols;
+        gridRows = lvl.rows;
+        colsInput.value = String(gridCols);
+        rowsInput.value = String(gridRows);
+        baseMap = new Map(lvl.tiles);
+        startPos = { q: lvl.startPos.q, r: lvl.startPos.r };
+        activeSavedLevelId = lvl.id;
+        bestRunRecord = null;
+        btnReplayBest.disabled = true;
+        resultsBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px;">Run "Simulate All Strategies" to compare move counts across random teleport outcomes.</td></tr>';
+        resetRun();
+        renderSavedLevels();
+      }
+
+      function deleteSavedLevel(id) {
+        savedLevels = savedLevels.filter(l => l.id !== id);
+        if (activeSavedLevelId === id) {
+          activeSavedLevelId = null;
+          presetSelect.value = 'classic';
+        }
+        persistSavedLevels();
+        renderSavedLevels();
+      }
+
+      btnSaveLevel.addEventListener('click', saveCurrentAsLevelTemplate);
+      levelNameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') saveCurrentAsLevelTemplate();
+      });
+
+      // ---- Export / Import Level Templates ----
+      const btnToggleTransfer = document.getElementById('btn-toggle-transfer');
+      const transferPanel = document.getElementById('transfer-panel');
+      const transferTextarea = document.getElementById('transfer-textarea');
+      const btnCopyJson = document.getElementById('btn-copy-json');
+      const btnDownloadJson = document.getElementById('btn-download-json');
+      const btnImportJson = document.getElementById('btn-import-json');
+      const transferStatus = document.getElementById('transfer-status');
+
+      function refreshExportJson() {
+        transferTextarea.value = JSON.stringify(savedLevels, null, 2);
+      }
+
+      btnToggleTransfer.addEventListener('click', () => {
+        const willShow = transferPanel.classList.contains('hidden');
+        transferPanel.classList.toggle('hidden', !willShow);
+        if (willShow) {
+          refreshExportJson();
+          transferStatus.textContent = '';
+        }
+      });
+
+      btnCopyJson.addEventListener('click', () => {
+        refreshExportJson();
+        transferTextarea.focus();
+        transferTextarea.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(transferTextarea.value)
+            .then(() => { transferStatus.textContent = 'Copied to clipboard.'; })
+            .catch(() => { transferStatus.textContent = 'Selected — press Ctrl/Cmd+C to copy.'; });
+        } else {
+          transferStatus.textContent = 'Selected — press Ctrl/Cmd+C to copy.';
+        }
+      });
+
+      btnDownloadJson.addEventListener('click', () => {
+        refreshExportJson();
+        const blob = new Blob([transferTextarea.value], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'hex-ice-slide-levels.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        transferStatus.textContent = 'Download triggered.';
+      });
+
+      btnImportJson.addEventListener('click', () => {
+        const raw = transferTextarea.value.trim();
+        if (!raw) {
+          transferStatus.textContent = 'Paste JSON first.';
+          return;
+        }
+        try {
+          const parsed = JSON.parse(raw);
+          const list = Array.isArray(parsed) ? parsed : [parsed];
+          let added = 0;
+          list.forEach((item, idx) => {
+            if (!item || !Array.isArray(item.tiles) || !item.startPos) return;
+            const id = 'lvl_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 1000);
+            savedLevels.push({
+              id,
+              name: String(item.name || ('Imported Level ' + (savedLevels.length + 1))),
+              cols: Math.max(4, Math.min(16, Number(item.cols) || 9)),
+              rows: Math.max(4, Math.min(14, Number(item.rows) || 7)),
+              startPos: { q: Number(item.startPos.q) || 0, r: Number(item.startPos.r) || 0 },
+              tiles: item.tiles
+            });
+            added++;
+          });
+          if (added === 0) {
+            transferStatus.textContent = 'No valid level templates found.';
+            return;
+          }
+          persistSavedLevels();
+          renderSavedLevels();
+          refreshExportJson();
+          transferStatus.textContent = `Imported ${added} level${added > 1 ? 's' : ''}.`;
+        } catch (err) {
+          transferStatus.textContent = 'Invalid JSON format.';
+        }
+      });
+
+      // ---- Heavy Run (Current Live State) ----
+      const heavySimsInput = document.getElementById('heavy-sims-input');
+      const btnAutoHeavy = document.getElementById('btn-auto-heavy');
+      const heavyRecValue = document.getElementById('heavy-rec-value');
+
+      function updateAutoHeavyButton() {
+        const dict = I18N[currentLang] || I18N.en;
+        btnAutoHeavy.classList.toggle('btn-primary', autoHeavySim);
+        btnAutoHeavy.setAttribute('aria-pressed', String(autoHeavySim));
+        btnAutoHeavy.textContent = autoHeavySim ? dict.btnAutoHeavyOn : dict.btnAutoHeavyOff;
+      }
+
+      btnAutoHeavy.addEventListener('click', () => {
+        autoHeavySim = !autoHeavySim;
+        updateAutoHeavyButton();
+        if (mode === 'play' && !animTimer) {
+          renderAll();
+        }
+      });
+
+      function simulateFromState(startState, rolloutStrat) {
+        let st = {
+          cells: new Map(startState.cells),
+          player: { q: startState.player.q, r: startState.player.r },
+          moves: 0
+        };
+        while (countByType(st.cells).snow > 0 && st.moves < MAX_MOVES_LIMIT) {
+          const dir = pickMove(rolloutStrat, st);
+          if (!dir) break;
+          const res = simulateSlide(st, dir);
+          if (!res) break;
+          st = res.state;
+        }
+        return { solved: countByType(st.cells).snow === 0, moves: st.moves };
+      }
+
+      function runHeavyLiveSimulation(fromRenderAll = false) {
+        if (!fromRenderAll) {
+          stopAnimation();
+          if (mode !== 'play') modePlayBtn.click();
+        }
+        const liveState = { cells, player, moves: moveCount };
+        if (countByType(liveState.cells).snow === 0) return null;
+
+        const simsPerDir = Math.max(10, Math.min(100, Number(heavySimsInput.value) || 60));
+        heavySimsInput.value = String(simsPerDir);
+        const rolloutStrat = BEST_STRATEGY;
+
+        const validDirs = DIRS.filter(d => getSlidePreview(liveState, d).length > 0);
+        if (validDirs.length === 0) return null;
+
+        const dirStats = [];
+        for (const d of validDirs) {
+          let solved = 0;
+          let sumRem = 0;
+          let minRem = Infinity;
+
+          for (let i = 0; i < simsPerDir; i++) {
+            const first = simulateSlide(liveState, d);
+            if (!first) continue;
+            if (countByType(first.state.cells).snow === 0) {
+              solved++;
+              sumRem += 1;
+              if (1 < minRem) minRem = 1;
+            } else {
+              const tail = simulateFromState(first.state, rolloutStrat);
+              if (tail.solved) {
+                const totalRem = 1 + tail.moves;
+                solved++;
+                sumRem += totalRem;
+                if (totalRem < minRem) minRem = totalRem;
+              }
+            }
+          }
+
+          dirStats.push({
+            dir: d,
+            min: solved > 0 ? minRem : null,
+            avg: solved > 0 ? (sumRem / solved) : null,
+            rate: Math.round((solved / simsPerDir) * 100)
+          });
+        }
+
+        dirStats.sort((a, b) => {
+          if (a.avg === null && b.avg === null) return 0;
+          if (a.avg === null) return 1;
+          if (b.avg === null) return -1;
+          if (Math.abs(a.avg - b.avg) > 0.001) return a.avg - b.avg;
+          return b.rate - a.rate;
+        });
+
+        const best = dirStats[0];
+        const bestDir = (best && best.avg !== null) ? best.dir : null;
+        heavyRecValue.textContent = bestDir ? `${bestDir.name} (${bestDir.key.toUpperCase()})` : '—';
+
+        if (!fromRenderAll && bestDir) {
+          recommendedDir = bestDir;
+          document.querySelectorAll('.dir-btn').forEach(btn => {
+            btn.classList.toggle('recommended', btn.getAttribute('data-dir') === recommendedDir.name);
+          });
+          logEntries.unshift(`Heavy Sim (${simsPerDir}/dir): Recommended ${bestDir.name}`);
+          if (logEntries.length > 60) logEntries.pop();
+          renderBoard();
+          renderLog();
+        }
+        return bestDir;
+      }
+
+      // ---- Language (EN / VI) ----
+      const langEnBtn = document.getElementById('lang-en');
+      const langViBtn = document.getElementById('lang-vi');
+      let currentLang = 'en';
+
+      const I18N = {
+        en: {
+          appTitle: 'Hex Ice-Slide Simulator',
+          appSubtitle: 'Slide straight across snow hexes until hitting the map edge, a rock, or a random-snow teleport. Minimize total moves.',
+          rolePlayer: 'Player',
+          roleAdmin: 'Admin',
+          modePlay: 'Play & Simulate',
+          modeEdit: 'Draw Map',
+          presetClassic: 'Preset: Classic (R=3)',
+          presetPortals: 'Preset: Portal Network (R=3)',
+          presetGlacier: 'Preset: Wide Glacier (R=4)',
+          btnReset: 'Reset Run',
+          mapTitle: 'Hexagonal Map',
+          statMoves: 'Moves:',
+          statSnow: 'Snow Left:',
+          statIce: 'Ice Cleared:',
+          statWin: 'All Snow Cleared!',
+          legSnow: 'Snow (unvisited)',
+          legIce: 'Ice (cleared)',
+          legRock: 'Rock (obstacle)',
+          legTeleport: 'Teleport (to random snow)',
+          legPlayer: 'Player',
+          legHint: 'Strategy Hint',
+          btnLiveEdit: 'Edit Live Board',
+          btnLiveEditing: 'Editing Live Board',
+          btnManualTpOff: 'Manual Teleport: Off',
+          btnManualTpOn: 'Manual Teleport: On',
+          btnYellowOn: 'Show All Moves: On',
+          btnYellowOff: 'Show All Moves: Off',
+          btnUndo: 'Undo',
+          brushSnow: 'Snow',
+          brushIce: 'Ice',
+          brushRock: 'Rock',
+          brushTeleport: 'Teleport',
+          brushErase: 'Erase Hex',
+          brushPlayer: 'Move Player',
+          brushStart: 'Set Start',
+          btnLiveDone: 'Done Editing',
+          btnFillSnow: 'Fill Snow',
+          btnBlankCanvas: 'Blank Canvas',
+          btnSaveLevel: 'Save Level Template',
+          savedLevelsTitle: 'Saved Level Templates',
+          btnExportImport: 'Export / Import',
+          savedLevelsEmpty: 'No saved levels yet. Switch to Draw Map and click "Save Level Template" to build your level list.',
+          btnCopyJson: 'Copy JSON',
+          btnDownloadJson: 'Download .json',
+          btnImportJson: 'Import JSON',
+          optTitle: 'Move-Minimizing Optimizer',
+          lblStrategy: 'Strategy',
+          stratBeam: 'Beam Search + Lookahead (Best)',
+          stratLookahead: '2-Step Lookahead',
+          stratGreedy: 'Greedy (Max Snow / Slide)',
+          stratRandom: 'Random Valid Move (Baseline)',
+          lblTrials: 'Sim Trials',
+          btnAnimate: 'Animate 1 Run',
+          btnBenchmark: 'Simulate All Strategies',
+          btnReplayBest: 'Replay Best Run Found',
+          btnStop: 'Stop',
+          heavyTitle: 'Heavy Run (Current Live State)',
+          btnAutoHeavyOff: 'Auto Heavy: Off',
+          btnAutoHeavyOn: 'Auto Heavy: On',
+          lblHeavySims: 'Sims / Dir',
+          btnHeavyRun: 'Run Heavy Sim',
+          heavyRecLabel: 'Recommended Direction',
+          thDir: 'Dir',
+          heavyEmpty: 'Run Heavy Sim to evaluate every valid direction from the current live board across random teleports.',
+          benchTitle: 'Simulation Results (Min / Avg Moves)',
+          thStrategy: 'Strategy',
+          thMin: 'Min',
+          thAvg: 'Avg',
+          thMax: 'Max',
+          thSolved: 'Solved',
+          benchEmpty: 'Run "Simulate All Strategies" to compare move counts across random teleport outcomes.',
+          logTitle: 'Move Log',
+          logReady: 'Ready. Slide in any of the 6 hex directions to clear snow.',
+          hintPlay: 'Click a highlighted direction or use the pad below',
+          hintEdit: 'Click a hex to apply Snow, Rock, Teleport, Erase, or Set Start',
+          hintLiveEdit: 'Click any hex to paint Snow, Ice, Rock, Teleport, Erase, or Move Player mid-game',
+          hintPickTp: 'Teleport! Click the Snow hex where you landed in your actual game.',
+          phLevelName: 'Level name (e.g. Level 1)',
+          phTransfer: 'Paste exported level templates JSON here to import...',
+          winModalTitle: 'Puzzle Complete!',
+          winModalPlayAgain: 'Play Again',
+          winModalClose: 'Close'
+        },
+        vi: {
+          appTitle: 'Mô Phỏng Trượt Băng Lục Giác',
+          appSubtitle: 'Trượt thẳng qua các ô tuyết cho đến khi gặp mép bản đồ, đá, hoặc cổng dịch chuyển ngẫu nhiên. Tối ưu số lượt đi ít nhất.',
+          rolePlayer: 'Người Chơi',
+          roleAdmin: 'Quản Trị',
+          modePlay: 'Chơi & Mô Phỏng',
+          modeEdit: 'Vẽ Bản Đồ',
+          presetClassic: 'Mẫu: Cổ Điển (R=3)',
+          presetPortals: 'Mẫu: Mạng Cổng Dịch Chuyển (R=3)',
+          presetGlacier: 'Mẫu: Sông Băng Rộng (R=4)',
+          btnReset: 'Chơi Lại',
+          mapTitle: 'Bản Đồ Lục Giác',
+          statMoves: 'Số lượt:',
+          statSnow: 'Tuyết còn:',
+          statIce: 'Băng đã qua:',
+          statWin: 'Đã dọn sạch tuyết!',
+          legSnow: 'Tuyết (chưa qua)',
+          legIce: 'Băng (đã qua)',
+          legRock: 'Đá (chướng ngại)',
+          legTeleport: 'Dịch chuyển (đến ô tuyết ngẫu nhiên)',
+          legPlayer: 'Người chơi',
+          legHint: 'Gợi ý chiến lược',
+          btnLiveEdit: 'Sửa Bàn Đang Chơi',
+          btnLiveEditing: 'Đang Sửa Bàn Chơi',
+          btnManualTpOff: 'Chọn Dịch Chuyển: Tắt',
+          btnManualTpOn: 'Chọn Dịch Chuyển: Bật',
+          btnYellowOn: 'Hiện Mọi Hướng: Bật',
+          btnYellowOff: 'Hiện Mọi Hướng: Tắt',
+          btnUndo: 'Hoàn tác',
+          brushSnow: 'Tuyết',
+          brushIce: 'Băng',
+          brushRock: 'Đá',
+          brushTeleport: 'Dịch chuyển',
+          brushErase: 'Xóa Ô',
+          brushPlayer: 'Đặt Người Chơi',
+          brushStart: 'Điểm Bắt Đầu',
+          btnLiveDone: 'Xong',
+          btnFillSnow: 'Phủ Tuyết',
+          btnBlankCanvas: 'Xóa Trắng',
+          btnSaveLevel: 'Lưu Mẫu Màn Chơi',
+          savedLevelsTitle: 'Danh Sách Mẫu Màn Chơi',
+          btnExportImport: 'Xuất / Nhập',
+          savedLevelsEmpty: 'Chưa có màn chơi nào. Chuyển sang Vẽ Bản Đồ và bấm "Lưu Mẫu Màn Chơi" để tạo danh sách.',
+          btnCopyJson: 'Sao chép JSON',
+          btnDownloadJson: 'Tải .json',
+          btnImportJson: 'Nhập JSON',
+          optTitle: 'Tối Ưu Hóa Số Lượt Đi',
+          lblStrategy: 'Chiến lược',
+          stratBeam: 'Tìm Kiếm Beam + Nhìn Trước (Tốt nhất)',
+          stratLookahead: 'Nhìn Trước 2 Bước',
+          stratGreedy: 'Tham Lam (Nhiều Tuyết Nhất)',
+          stratRandom: 'Ngẫu Nhiên (Cơ bản)',
+          lblTrials: 'Số lần thử',
+          btnAnimate: 'Chạy Thử 1 Lượt',
+          btnBenchmark: 'Mô Phỏng Tất Cả',
+          btnReplayBest: 'Phát Lại Lượt Tốt Nhất',
+          btnStop: 'Dừng',
+          heavyTitle: 'Chạy Nặng (Trạng Thái Hiện Tại)',
+          btnAutoHeavyOff: 'Tự Động: Tắt',
+          btnAutoHeavyOn: 'Tự Động: Bật',
+          lblHeavySims: 'Lần / Hướng',
+          btnHeavyRun: 'Chạy Mô Phỏng Nặng',
+          heavyRecLabel: 'Hướng Đề Xuất',
+          thDir: 'Hướng',
+          heavyEmpty: 'Bấm "Chạy Mô Phỏng Nặng" để đánh giá mọi hướng đi từ bàn chơi hiện tại qua các lần dịch chuyển ngẫu nhiên.',
+          benchTitle: 'Kết Quả Mô Phỏng (Ít nhất / Trung bình)',
+          thStrategy: 'Chiến lược',
+          thMin: 'Ít nhất',
+          thAvg: 'TB',
+          thMax: 'Nhiều nhất',
+          thSolved: 'Tỉ lệ thắng',
+          benchEmpty: 'Bấm "Mô Phỏng Tất Cả" để so sánh số lượt đi giữa các chiến lược.',
+          logTitle: 'Nhật Ký Lượt Đi',
+          logReady: 'Sẵn sàng. Trượt theo 1 trong 6 hướng lục giác để biến tuyết thành băng.',
+          hintPlay: 'Bấm vào hướng được tô sáng hoặc dùng bảng điều hướng bên dưới',
+          hintEdit: 'Bấm vào ô để vẽ Tuyết, Đá, Dịch chuyển, Xóa ô, hoặc Đặt điểm bắt đầu',
+          hintLiveEdit: 'Bấm vào ô bất kỳ để sửa Tuyết, Băng, Đá, Dịch chuyển, Xóa ô, hoặc Di chuyển người chơi giữa trận',
+          hintPickTp: 'Dịch chuyển! Bấm vào ô Tuyết nơi bạn đáp xuống trong game thật.',
+          phLevelName: 'Tên màn chơi (vd: Màn 1)',
+          phTransfer: 'Dán mã JSON mẫu màn chơi vào đây để nhập...',
+          winModalTitle: 'Hoàn Thành Màn Chơi!',
+          winModalPlayAgain: 'Chơi Lại',
+          winModalClose: 'Đóng'
+        }
+      };
+
+      function applyLanguage(lang) {
+        currentLang = (lang === 'vi') ? 'vi' : 'en';
+        const dict = I18N[currentLang];
+        langEnBtn.classList.toggle('active', currentLang === 'en');
+        langViBtn.classList.toggle('active', currentLang === 'vi');
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const key = el.getAttribute('data-i18n');
+          if (dict[key] !== undefined) el.textContent = dict[key];
+        });
+        levelNameInput.placeholder = dict.phLevelName;
+        transferTextarea.placeholder = dict.phTransfer;
+        btnLiveEdit.textContent = liveEditMode ? dict.btnLiveEditing : dict.btnLiveEdit;
+        updateManualTpButton();
+        updateToggleYellowButton();
+        updateAutoHeavyButton();
+        if (mode === 'edit') {
+          modeHint.textContent = dict.hintEdit;
+        } else if (awaitingTeleportPick) {
+          modeHint.textContent = dict.hintPickTp;
+        } else if (liveEditMode) {
+          modeHint.textContent = dict.hintLiveEdit;
+        } else {
+          modeHint.textContent = dict.hintPlay;
+        }
+      }
+
+      langEnBtn.addEventListener('click', () => applyLanguage('en'));
+      langViBtn.addEventListener('click', () => applyLanguage('vi'));
+
+      btnWinPlayAgain.addEventListener('click', resetRun);
+      btnWinClose.addEventListener('click', closeWinModal);
+      winModal.addEventListener('click', (e) => {
+        if (e.target === winModal) closeWinModal();
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !winModal.classList.contains('hidden')) {
+          closeWinModal();
+        }
+      });
+
+      // ---- Player / Admin Mode ----
+      const rolePlayerBtn = document.getElementById('role-player');
+      const roleAdminBtn = document.getElementById('role-admin');
+
+      function setUserRole(role) {
+        const isPlayer = role !== 'admin';
+        document.body.classList.toggle('player-mode', isPlayer);
+        rolePlayerBtn.classList.toggle('active', isPlayer);
+        roleAdminBtn.classList.toggle('active', !isPlayer);
+        if (isPlayer) {
+          if (liveEditMode) setLiveEditMode(false);
+          if (mode === 'edit') modePlayBtn.click();
+        }
+      }
+
+      rolePlayerBtn.addEventListener('click', () => setUserRole('player'));
+      roleAdminBtn.addEventListener('click', () => setUserRole('admin'));
+
+      // Initialize
+      loadSavedLevelsFromStorage();
+      loadPreset('classic');
+      renderSavedLevels();
+    })();
+  </script>
+</body>
+</html>
