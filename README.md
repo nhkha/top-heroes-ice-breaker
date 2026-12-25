@@ -2,7 +2,7 @@
 
 A simulation companion for the winter ice-slide event — track your board state, sync teleports with the real game, and get optimal move hints.
 
-**Live App:** `https://<your-username>.github.io/top-heroes-ice-breaker/`
+**Live App:** [Bí Cảnh Mùa Đông](https://nhkha.github.io/top-heroes-ice-breaker/)
 
 ## Features
 - **Flat-Top Hexagonal Board:** Straight-line sliding across Snow/Ice, Rock obstacles, and random-snow Teleports.

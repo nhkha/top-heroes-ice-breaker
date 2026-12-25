@@ -1818,6 +1818,9 @@
             }
           });
           el.addEventListener('mouseenter', () => {
+            // Skip hover preview on touch devices — synthetic mouseenter events
+            // from taps re-render the board and can swallow the tap (double-tap bug)
+            if (window.matchMedia && window.matchMedia('(hover: none)').matches) return;
             if (mode === 'play' && !liveEditMode && !awaitingTeleportPick && !animTimer) {
               const dir = reachableMap.get(k) || null;
               if (dir !== hoveredDir) {
