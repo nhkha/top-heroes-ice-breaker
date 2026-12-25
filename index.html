@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hex Ice-Slide Simulator &amp; Move Optimizer</title>
+  <meta name="description" content="Bí Cảnh Mùa Đông — a simulation companion for the winter ice-slide event. Track your board state, sync teleports, and get optimal move hints.">
+  <meta name="theme-color" content="#0284c7">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9D%84%3C/text%3E%3C/svg%3E">
+  <title>Bí Cảnh Mùa Đông</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -708,14 +711,15 @@
   <div class="app-shell">
     <header>
       <div class="title-group">
-        <h1 data-i18n="appTitle">Hex Ice-Slide Simulator</h1>
-        <p data-i18n="appSubtitle">Slide straight across snow hexes until hitting the map edge, a rock, or a random-snow teleport. Minimize total moves.</p>
+        <h1 data-i18n="appTitle">Bí Cảnh Mùa Đông</h1>
+        <p data-i18n="appSubtitle">I made this app to help everyone play the event smarter. If you find any bugs, holler at Krios. Have fun playing!</p>
       </div>
       <div class="header-controls">
-        <div class="segmented" role="group" aria-label="Role">
+        <div id="role-switch" class="segmented hidden" role="group" aria-label="Role">
           <button id="role-player" class="active" type="button" data-i18n="rolePlayer">Player</button>
           <button id="role-admin" type="button" data-i18n="roleAdmin">Admin</button>
         </div>
+        <button id="btn-help" class="btn btn-primary" type="button" aria-label="Instructions" data-i18n="btnHelp">Help</button>
         <div class="segmented" role="group" aria-label="Language">
           <button id="lang-en" class="active" type="button">EN</button>
           <button id="lang-vi" type="button">VI</button>
@@ -725,9 +729,7 @@
           <button id="mode-edit" role="tab" aria-selected="false" data-i18n="modeEdit">Draw Map</button>
         </div>
         <select id="preset-select" aria-label="Map preset">
-          <option value="classic" data-i18n="presetClassic">Preset: Classic (R=3)</option>
-          <option value="portals" data-i18n="presetPortals">Preset: Portal Network (R=3)</option>
-          <option value="glacier" data-i18n="presetGlacier">Preset: Wide Glacier (R=4)</option>
+          <option value="" data-i18n="presetSelectLevel">Select Level</option>
         </select>
         <button id="btn-reset" class="btn" data-i18n="btnReset">Reset Run</button>
       </div>
@@ -736,8 +738,8 @@
     <main class="main-grid">
       <section class="card">
         <div class="card-header">
-          <h2 class="card-title" data-i18n="mapTitle">Hexagonal Map</h2>
-          <span id="mode-hint" style="font-size:12px;color:var(--muted);">Click a highlighted direction or use the pad below</span>
+          <h2 class="card-title" data-i18n="mapTitle">Bí Cảnh Mùa Đông</h2>
+          <span id="mode-hint" style="font-size:12px;color:var(--muted);">Click a highlighted hex on the board</span>
         </div>
 
         <div class="status-strip">
@@ -770,29 +772,18 @@
         </div>
 
         <div id="play-controls" class="controls-row">
-          <div class="dir-pad" aria-label="Slide directions">
-            <button class="btn dir-btn" data-dir="NW">NW (Q)</button>
-            <button class="btn dir-btn" data-dir="N">N (W)</button>
-            <button class="btn dir-btn" data-dir="NE">NE (E)</button>
-            <button class="btn dir-btn" data-dir="SW">SW (A)</button>
-            <button class="btn dir-btn" data-dir="S">S (S)</button>
-            <button class="btn dir-btn" data-dir="SE">SE (D)</button>
-          </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             <button id="btn-manual-tp" class="btn btn-accent" type="button" aria-pressed="true" data-i18n="btnManualTpOn">Manual Teleport: On</button>
-            <button id="btn-toggle-yellow" class="btn" type="button" aria-pressed="true" data-i18n="btnYellowOn">Show All Moves: On</button>
-            <button id="btn-live-edit" class="btn admin-only" data-i18n="btnLiveEdit">Edit Live Board</button>
+            <button id="btn-toggle-yellow" class="btn" type="button" aria-pressed="false" data-i18n="btnYellowOff">Show All Moves: Off</button>
+            <button id="btn-live-edit" class="btn" data-i18n="btnLiveEdit">Edit Live Board</button>
             <button id="btn-undo" class="btn" disabled data-i18n="btnUndo">Undo</button>
           </div>
         </div>
 
-        <div id="live-edit-controls" class="controls-row admin-only hidden" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);">
+        <div id="live-edit-controls" class="controls-row hidden" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);">
           <div class="editor-palette" role="group" aria-label="Live board brush">
-            <button class="btn live-tool-btn" data-live-tool="snow" data-i18n="brushSnow">Snow</button>
             <button class="btn live-tool-btn active" data-live-tool="ice" data-i18n="brushIce">Ice</button>
-            <button class="btn live-tool-btn" data-live-tool="rock" data-i18n="brushRock">Rock</button>
-            <button class="btn live-tool-btn" data-live-tool="teleport" data-i18n="brushTeleport">Teleport</button>
-            <button class="btn live-tool-btn" data-live-tool="void" data-i18n="brushErase">Erase Hex</button>
+            <button class="btn live-tool-btn" data-live-tool="snow" data-i18n="brushSnow">Snow</button>
             <button class="btn live-tool-btn" data-live-tool="player" data-i18n="brushPlayer">Move Player</button>
           </div>
           <button id="btn-live-edit-done" class="btn btn-primary" data-i18n="btnLiveDone">Done Editing</button>
@@ -836,6 +827,7 @@
               <button id="btn-copy-json" class="btn btn-sm" data-i18n="btnCopyJson">Copy JSON</button>
               <button id="btn-download-json" class="btn btn-sm" data-i18n="btnDownloadJson">Download .json</button>
               <button id="btn-import-json" class="btn btn-sm btn-primary" data-i18n="btnImportJson">Import JSON</button>
+              <button id="btn-publish-json" class="btn btn-sm btn-accent" data-i18n="btnPublishJson">Publish to Repo</button>
               <span id="transfer-status" class="transfer-status"></span>
             </div>
           </div>
@@ -914,6 +906,50 @@
         </div>
       </aside>
     </main>
+
+    <footer style="text-align:center;padding:18px 0 4px;font-size:12px;color:var(--muted);">
+      <span data-i18n="footerMade">Made with</span> &#10052; <span data-i18n="footerBy">by</span> <strong style="color:var(--brand);">Krios</strong>
+    </footer>
+  </div>
+
+  <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal-card" style="max-width:480px;text-align:left;">
+      <h2 id="help-modal-title" data-i18n="helpTitle" style="text-align:center;">How to Use</h2>
+      <div id="help-modal-body" style="font-size:13px;color:var(--muted);line-height:1.7;"></div>
+      <div class="modal-actions" style="margin-top:16px;">
+        <button id="btn-help-close" class="btn btn-primary" type="button" data-i18n="helpClose">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="teleport-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="teleport-modal-title">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-icon" aria-hidden="true" style="background:var(--teleport-light);color:var(--teleport);">&#8644;</div>
+      <h2 id="teleport-modal-title" data-i18n="teleportModalTitle">Teleport!</h2>
+      <p id="teleport-modal-desc"></p>
+      <label style="display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;color:var(--muted);margin-bottom:14px;cursor:pointer;">
+        <input id="chk-no-teleport-popup" type="checkbox">
+        <span data-i18n="teleportNoPopup">Do not show this again</span>
+      </label>
+      <div class="modal-actions">
+        <button id="btn-teleport-modal-ok" class="btn btn-accent" type="button" data-i18n="teleportNotifyOk">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="live-edit-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="live-edit-modal-title">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-icon" aria-hidden="true" style="background:#fef3c7;color:#b45309;">&#9998;</div>
+      <h2 id="live-edit-modal-title" data-i18n="liveEditModalTitle">Live Edit Mode</h2>
+      <p id="live-edit-modal-desc"></p>
+      <label style="display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;color:var(--muted);margin-bottom:14px;cursor:pointer;">
+        <input id="chk-no-liveedit-popup" type="checkbox">
+        <span data-i18n="liveEditNoPopup">Do not show this again</span>
+      </label>
+      <div class="modal-actions">
+        <button id="btn-live-edit-modal-ok" class="btn btn-primary" type="button" data-i18n="teleportNotifyOk">OK</button>
+      </div>
+    </div>
   </div>
 
   <div id="win-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="win-modal-title">
@@ -940,28 +976,11 @@
       ];
 
       const DIR_BY_NAME = Object.fromEntries(DIRS.map(d => [d.name, d]));
-      const DIR_BY_KEY = Object.fromEntries(DIRS.map(d => [d.key, d]));
 
-      const PRESETS = {
-        classic: {
-          radius: 3,
-          start: [0, 0],
-          rocks: [[1, -1], [-1, 1], [2, 0], [-2, 0], [0, -2], [1, 2]],
-          teleports: [[-1, -2], [2, -2], [-2, 2]]
-        },
-        portals: {
-          radius: 3,
-          start: [-3, 0],
-          rocks: [[0, -1], [0, 1], [-1, 0], [1, 0], [2, -1], [-2, 1]],
-          teleports: [[0, 0], [3, -2], [-2, -1], [1, 2]]
-        },
-        glacier: {
-          radius: 4,
-          start: [0, 0],
-          rocks: [[2, -2], [-2, 2], [1, 1], [-1, -1], [3, -1], [-3, 1], [0, -3], [0, 3]],
-          teleports: [[-2, -2], [2, 2], [3, -3], [-3, 3]]
-        }
-      };
+      const BUILTIN_LEVEL_FILES = [
+        'templates/level_2.json',
+        'templates/level_6.json'
+      ];
 
       const MAX_MOVES_LIMIT = 120;
       const BEST_STRATEGY = 'beam';
@@ -973,7 +992,7 @@
       let liveBrush = 'ice';
       let manualTeleportMode = true;
       let awaitingTeleportPick = false;
-      let showAvailableMoves = true;
+      let showAvailableMoves = false;
       let autoHeavySim = false;
       let gridCols = 9;
       let gridRows = 7;
@@ -1074,32 +1093,48 @@
         return keys;
       }
 
-      function loadPreset(name) {
-        stopAnimation();
-        const p = PRESETS[name] || PRESETS.classic;
-        gridCols = p.radius * 2 + 3;
-        gridRows = p.radius * 2 + 1;
-        colsInput.value = String(gridCols);
-        rowsInput.value = String(gridRows);
-        baseMap = new Map();
-        for (const k of buildRectCanvasKeys(gridCols, gridRows)) {
-          baseMap.set(k, 'void');
-        }
-        for (let q = -p.radius; q <= p.radius; q++) {
-          for (let r = -p.radius; r <= p.radius; r++) {
-            if (Math.abs(q + r) <= p.radius) {
-              baseMap.set(keyOf(q, r), 'snow');
-            }
+      function normalizeLevelTemplate(item, fallbackIndex) {
+        if (!item || !Array.isArray(item.tiles) || !item.startPos) return null;
+        return {
+          id: String(item.id || ('builtin_' + fallbackIndex)),
+          name: String(item.name || ('Level ' + (fallbackIndex + 1))),
+          cols: Math.max(4, Math.min(16, Number(item.cols) || 9)),
+          rows: Math.max(4, Math.min(14, Number(item.rows) || 7)),
+          startPos: { q: Number(item.startPos.q) || 0, r: Number(item.startPos.r) || 0 },
+          tiles: item.tiles,
+          builtin: true
+        };
+      }
+
+      async function loadBuiltinLevels() {
+        const levels = [];
+        for (let i = 0; i < BUILTIN_LEVEL_FILES.length; i++) {
+          try {
+            const res = await fetch(BUILTIN_LEVEL_FILES[i], { cache: 'no-store' });
+            if (!res.ok) continue;
+            const data = await res.json();
+            const list = Array.isArray(data) ? data : [data];
+            list.forEach(item => {
+              const lvl = normalizeLevelTemplate(item, levels.length);
+              if (lvl) levels.push(lvl);
+            });
+          } catch (e) {
+            // Ignore missing or invalid built-in level files.
           }
         }
-        p.rocks.forEach(([q, r]) => {
-          if (baseMap.has(keyOf(q, r))) baseMap.set(keyOf(q, r), 'rock');
-        });
-        p.teleports.forEach(([q, r]) => {
-          if (baseMap.has(keyOf(q, r))) baseMap.set(keyOf(q, r), 'teleport');
-        });
-        startPos = { q: p.start[0], r: p.start[1] };
-        baseMap.set(keyOf(startPos.q, startPos.r), 'snow');
+        return levels;
+      }
+
+      function loadLevelTemplate(lvl) {
+        if (!lvl) return;
+        stopAnimation();
+        gridCols = lvl.cols;
+        gridRows = lvl.rows;
+        colsInput.value = String(gridCols);
+        rowsInput.value = String(gridRows);
+        baseMap = new Map(lvl.tiles);
+        startPos = { q: lvl.startPos.q, r: lvl.startPos.r };
+        activeSavedLevelId = lvl.id;
         bestRunRecord = null;
         btnReplayBest.disabled = true;
         resultsBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px;">Run "Simulate All Strategies" to compare move counts across random teleport outcomes.</td></tr>';
@@ -1258,6 +1293,7 @@
         if (res.hitTeleport && deferTp && countByType(cells).snow > 0) {
           awaitingTeleportPick = true;
           msg += ' -> Teleport (pick Snow hex)';
+          openTeleportNotify();
         } else if (res.hitTeleport && res.tpTarget) {
           msg += ` -> Teleport to (${res.tpTarget})`;
         }
@@ -1274,10 +1310,75 @@
         cells.set(k, 'ice');
         player = pos;
         awaitingTeleportPick = false;
+        closeTeleportNotify();
         logEntries.unshift(`-> Manual Teleport to (${pos.q}, ${pos.r})`);
         if (logEntries.length > 60) logEntries.pop();
         renderAll();
       }
+
+      // ---- Teleport / Live Edit Popups ----
+      const PREFS_KEY = 'hex_ice_slide_prefs_v1';
+      let appPrefs = { noTeleportPopup: false, noLiveEditPopup: false };
+      try {
+        const rawPrefs = localStorage.getItem(PREFS_KEY);
+        if (rawPrefs) appPrefs = Object.assign(appPrefs, JSON.parse(rawPrefs));
+      } catch (e) { /* best-effort */ }
+
+      function saveAppPrefs() {
+        try {
+          localStorage.setItem(PREFS_KEY, JSON.stringify(appPrefs));
+        } catch (e) { /* best-effort */ }
+      }
+
+      const teleportModal = document.getElementById('teleport-modal');
+      const chkNoTeleportPopup = document.getElementById('chk-no-teleport-popup');
+      const btnTeleportModalOk = document.getElementById('btn-teleport-modal-ok');
+
+      function openTeleportNotify() {
+        if (appPrefs.noTeleportPopup) return;
+        const dict = I18N[currentLang] || I18N.en;
+        document.getElementById('teleport-modal-desc').textContent = dict.teleportNotify;
+        chkNoTeleportPopup.checked = false;
+        teleportModal.classList.remove('hidden');
+      }
+
+      function closeTeleportNotify() {
+        if (chkNoTeleportPopup.checked) {
+          appPrefs.noTeleportPopup = true;
+          saveAppPrefs();
+        }
+        teleportModal.classList.add('hidden');
+      }
+
+      btnTeleportModalOk.addEventListener('click', closeTeleportNotify);
+      teleportModal.addEventListener('click', (e) => {
+        if (e.target === teleportModal) closeTeleportNotify();
+      });
+
+      const liveEditModal = document.getElementById('live-edit-modal');
+      const chkNoLiveEditPopup = document.getElementById('chk-no-liveedit-popup');
+      const btnLiveEditModalOk = document.getElementById('btn-live-edit-modal-ok');
+
+      function openLiveEditNotify() {
+        if (appPrefs.noLiveEditPopup) return;
+        const dict = I18N[currentLang] || I18N.en;
+        document.getElementById('live-edit-modal-desc').textContent = dict.liveEditNotify;
+        chkNoLiveEditPopup.checked = false;
+        liveEditModal.classList.remove('hidden');
+      }
+
+      function closeLiveEditNotify() {
+        if (chkNoLiveEditPopup.checked) {
+          appPrefs.noLiveEditPopup = true;
+          saveAppPrefs();
+        }
+        liveEditModal.classList.add('hidden');
+      }
+
+      btnLiveEditModalOk.addEventListener('click', closeLiveEditNotify);
+      liveEditModal.addEventListener('click', (e) => {
+        if (e.target === liveEditModal) closeLiveEditNotify();
+      });
 
       // ---- Optimizer Strategies ----
 
@@ -1352,49 +1453,66 @@
       }
 
       function chooseMoveBeam(state) {
-        // 3-ply beam search (width 8) with teleport sampling
+        // 3-ply beam search (width 8) with teleport sampling.
+        // Deterministic: teleport outcomes are sampled with a fixed seed so the
+        // recommended direction is stable for an unchanged board layout.
         const BEAM_WIDTH = 8;
         const DEPTH = 3;
-        let frontier = [];
+        const savedRandom = Math.random;
+        let seed = 123456789 >>> 0;
+        if (seed === 0) seed = 1;
+        Math.random = function () {
+          // xorshift32 PRNG
+          seed ^= seed << 13;
+          seed ^= seed >>> 17;
+          seed ^= seed << 5;
+          seed >>>= 0;
+          return seed / 4294967296;
+        };
+        try {
+          let frontier = [];
 
-        for (const d of DIRS) {
-          const r = simulateSlide(state, d);
-          if (!r) continue;
-          if (countByType(r.state.cells).snow === 0) return d;
-          frontier.push({
-            firstDir: d,
-            state: r.state,
-            score: scoreState(r.state, r.converted)
-          });
-        }
-
-        if (frontier.length === 0) return null;
-
-        for (let depth = 1; depth < DEPTH; depth++) {
-          const nextFrontier = [];
-          for (const node of frontier) {
-            for (const d of DIRS) {
-              const r = simulateSlide(node.state, d);
-              if (!r) continue;
-              const snowLeft = countByType(r.state.cells).snow;
-              const sc = snowLeft === 0
-                ? 100000 - r.state.moves * 100
-                : scoreState(r.state, r.converted);
-              nextFrontier.push({
-                firstDir: node.firstDir,
-                state: r.state,
-                score: sc
-              });
-            }
+          for (const d of DIRS) {
+            const r = simulateSlide(state, d);
+            if (!r) continue;
+            if (countByType(r.state.cells).snow === 0) return d;
+            frontier.push({
+              firstDir: d,
+              state: r.state,
+              score: scoreState(r.state, r.converted)
+            });
           }
-          if (nextFrontier.length === 0) break;
-          nextFrontier.sort((a, b) => b.score - a.score);
-          frontier = nextFrontier.slice(0, BEAM_WIDTH);
-          if (frontier[0].score > 50000) break;
-        }
 
-        frontier.sort((a, b) => b.score - a.score);
-        return frontier[0].firstDir;
+          if (frontier.length === 0) return null;
+
+          for (let depth = 1; depth < DEPTH; depth++) {
+            const nextFrontier = [];
+            for (const node of frontier) {
+              for (const d of DIRS) {
+                const r = simulateSlide(node.state, d);
+                if (!r) continue;
+                const snowLeft = countByType(r.state.cells).snow;
+                const sc = snowLeft === 0
+                  ? 100000 - r.state.moves * 100
+                  : scoreState(r.state, r.converted);
+                nextFrontier.push({
+                  firstDir: node.firstDir,
+                  state: r.state,
+                  score: sc
+                });
+              }
+            }
+            if (nextFrontier.length === 0) break;
+            nextFrontier.sort((a, b) => b.score - a.score);
+            frontier = nextFrontier.slice(0, BEAM_WIDTH);
+            if (frontier[0].score > 50000) break;
+          }
+
+          frontier.sort((a, b) => b.score - a.score);
+          return frontier[0].firstDir;
+        } finally {
+          Math.random = savedRandom;
+        }
       }
 
       function chooseMoveRandom(state) {
@@ -1604,7 +1722,7 @@
             ? getSlidePreview({ cells, player, moves: moveCount }, hoveredDir)
             : []
         );
-        const recommendedPath = (mode === 'play' && !awaitingTeleportPick && recommendedDir && !animTimer)
+        const recommendedPath = (mode === 'play' && !awaitingTeleportPick && !liveEditMode && recommendedDir && !animTimer)
           ? getSlidePreview({ cells, player, moves: moveCount }, recommendedDir)
           : [];
         const recommendedSet = new Set(recommendedPath);
@@ -1612,6 +1730,7 @@
         let html = '';
 
         for (const [k, tile] of currentMap.entries()) {
+          if (liveEditMode && tile === 'void') continue; // hide empty hexes while live editing
           const { q, r } = parseKey(k);
           const { x, y } = axialToPixel(q, r, size);
           const pts = hexPoints(x, y, size - 1.8);
@@ -1738,33 +1857,32 @@
         hoveredDir = null;
         liveEditControls.classList.toggle('hidden', !enabled);
         btnLiveEdit.classList.toggle('btn-primary', enabled);
-        btnLiveEdit.textContent = enabled ? 'Editing Live Board' : 'Edit Live Board';
+        const dict = I18N[currentLang] || I18N.en;
+        btnLiveEdit.textContent = enabled ? dict.btnLiveEditing : dict.btnLiveEdit;
         if (mode === 'play') {
           modeHint.textContent = enabled
-            ? 'Click any hex to paint Snow, Ice, Rock, Teleport, Erase, or Move Player mid-game'
-            : 'Click a highlighted direction or use the pad below';
+            ? dict.hintLiveEdit
+            : dict.hintPlay;
           renderAll();
         }
+        if (enabled) openLiveEditNotify();
       }
 
       function handleLiveEditClick(k) {
-        const pos = parseKey(k);
         const pk = keyOf(player.q, player.r);
         if (liveBrush === 'player') {
-          if (!cells.has(k) || cells.get(k) === 'rock') {
-            cells.set(k, 'ice');
-          } else if (cells.get(k) === 'snow') {
-            cells.set(k, 'ice');
-          }
-          player = pos;
-          logEntries.unshift(`Live edit: Moved player to (${pos.q}, ${pos.r})`);
-        } else if (liveBrush === 'void') {
-          if (k === pk) return; // keep player's current hex
-          cells.delete(k);
-        } else {
-          if (k === pk && liveBrush === 'rock') return; // don't place rock under player
-          cells.set(k, liveBrush);
+          // Move the player to any existing non-rock hex
+          if (!cells.has(k) || cells.get(k) === 'rock') return;
+          if (cells.get(k) === 'snow') cells.set(k, 'ice');
+          player = parseKey(k);
+          logEntries.unshift(`Live edit: Moved player to (${player.q}, ${player.r})`);
+          if (logEntries.length > 60) logEntries.pop();
+          renderAll();
+          return;
         }
+        if (k === pk) return; // keep the player's current hex untouched
+        if (liveBrush !== 'ice' && liveBrush !== 'snow') return; // only Ice and Snow can be edited
+        cells.set(k, liveBrush);
         if (logEntries.length > 60) logEntries.pop();
         renderAll();
       }
@@ -1822,7 +1940,7 @@
         modeEditBtn.classList.remove('active');
         playControls.classList.remove('hidden');
         editControls.classList.add('hidden');
-        modeHint.textContent = 'Click a highlighted direction or use the pad below';
+        modeHint.textContent = 'Click a highlighted hex on the board';
         resetRun();
       });
 
@@ -1871,23 +1989,10 @@
         });
       });
 
-      window.addEventListener('keydown', (e) => {
-        if (mode !== 'play' || animTimer) return;
-        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
-        const dir = DIR_BY_KEY[e.key.toLowerCase()];
-        if (dir && countByType(cells).snow > 0) {
-          applyMove(dir);
-        }
-      });
-
       presetSelect.addEventListener('change', () => {
         const val = presetSelect.value;
         if (val.startsWith('saved:')) {
           loadSavedLevel(val.slice(6));
-        } else {
-          activeSavedLevelId = null;
-          loadPreset(val);
-          renderSavedLevels();
         }
       });
       btnReset.addEventListener('click', resetRun);
@@ -2016,7 +2121,8 @@
 
       function persistSavedLevels() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(savedLevels));
+          const userLevels = savedLevels.filter(lvl => !lvl.builtin);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(userLevels));
         } catch (e) {
           // Best-effort only
         }
@@ -2031,20 +2137,37 @@
       }
 
       function syncPresetDropdown() {
-        const existingGroup = presetSelect.querySelector('optgroup[data-saved="true"]');
-        if (existingGroup) existingGroup.remove();
-        if (savedLevels.length === 0) return;
+        presetSelect.querySelectorAll('optgroup').forEach(g => g.remove());
 
-        const group = document.createElement('optgroup');
-        group.label = 'Saved Level Templates';
-        group.setAttribute('data-saved', 'true');
-        savedLevels.forEach(lvl => {
-          const opt = document.createElement('option');
-          opt.value = 'saved:' + lvl.id;
-          opt.textContent = lvl.name;
-          group.appendChild(opt);
-        });
-        presetSelect.appendChild(group);
+        const builtinLevels = savedLevels.filter(lvl => lvl.builtin);
+        const userLevels = savedLevels.filter(lvl => !lvl.builtin);
+
+        if (builtinLevels.length > 0) {
+          const group = document.createElement('optgroup');
+          group.label = currentLang === 'vi' ? 'Màn chơi có sẵn' : 'Built-in Levels';
+          group.setAttribute('data-builtin', 'true');
+          builtinLevels.forEach(lvl => {
+            const opt = document.createElement('option');
+            opt.value = 'saved:' + lvl.id;
+            opt.textContent = lvl.name;
+            group.appendChild(opt);
+          });
+          presetSelect.appendChild(group);
+        }
+
+        if (userLevels.length > 0) {
+          const group = document.createElement('optgroup');
+          group.label = currentLang === 'vi' ? 'Màn chơi đã lưu' : 'Saved Level Templates';
+          group.setAttribute('data-saved', 'true');
+          userLevels.forEach(lvl => {
+            const opt = document.createElement('option');
+            opt.value = 'saved:' + lvl.id;
+            opt.textContent = lvl.name;
+            group.appendChild(opt);
+          });
+          presetSelect.appendChild(group);
+        }
+
         if (activeSavedLevelId) {
           presetSelect.value = 'saved:' + activeSavedLevelId;
         }
@@ -2065,6 +2188,9 @@
             else if (v === 'teleport') teleports++;
           });
           const isActive = lvl.id === activeSavedLevelId;
+          const deleteBtn = lvl.builtin
+            ? ''
+            : `<button class="btn btn-sm admin-only" data-action="delete" data-id="${lvl.id}">${currentLang === 'vi' ? 'Xóa' : 'Delete'}</button>`;
           return `<div class="level-item ${isActive ? 'active' : ''}" data-level-id="${lvl.id}">
             <div class="level-item-info">
               <span class="level-item-name">${escapeHtml(lvl.name)}</span>
@@ -2072,7 +2198,7 @@
             </div>
             <div class="level-item-actions">
               <button class="btn btn-sm btn-primary" data-action="load" data-id="${lvl.id}">${currentLang === 'vi' ? 'Chơi' : 'Play'}</button>
-              <button class="btn btn-sm admin-only" data-action="delete" data-id="${lvl.id}">${currentLang === 'vi' ? 'Xóa' : 'Delete'}</button>
+              ${deleteBtn}
             </div>
           </div>`;
         }).join('');
@@ -2110,26 +2236,17 @@
       function loadSavedLevel(id) {
         const lvl = savedLevels.find(l => l.id === id);
         if (!lvl) return;
-        stopAnimation();
-        gridCols = lvl.cols;
-        gridRows = lvl.rows;
-        colsInput.value = String(gridCols);
-        rowsInput.value = String(gridRows);
-        baseMap = new Map(lvl.tiles);
-        startPos = { q: lvl.startPos.q, r: lvl.startPos.r };
-        activeSavedLevelId = lvl.id;
-        bestRunRecord = null;
-        btnReplayBest.disabled = true;
-        resultsBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px;">Run "Simulate All Strategies" to compare move counts across random teleport outcomes.</td></tr>';
-        resetRun();
+        loadLevelTemplate(lvl);
         renderSavedLevels();
       }
 
       function deleteSavedLevel(id) {
+        const lvl = savedLevels.find(l => l.id === id);
+        if (!lvl || lvl.builtin) return;
         savedLevels = savedLevels.filter(l => l.id !== id);
         if (activeSavedLevelId === id) {
           activeSavedLevelId = null;
-          presetSelect.value = 'classic';
+          presetSelect.value = '';
         }
         persistSavedLevels();
         renderSavedLevels();
@@ -2147,7 +2264,35 @@
       const btnCopyJson = document.getElementById('btn-copy-json');
       const btnDownloadJson = document.getElementById('btn-download-json');
       const btnImportJson = document.getElementById('btn-import-json');
+      const btnPublishJson = document.getElementById('btn-publish-json');
       const transferStatus = document.getElementById('transfer-status');
+
+      // Publish templates to the repo via a GitHub issue + Actions workflow.
+      // Set REPO_OWNER/REPO_NAME to your GitHub repo, or leave empty to auto-detect from the page URL.
+      const REPO_OWNER = 'nhkha';
+      const REPO_NAME = 'top-heroes-ice-breaker';
+
+      btnPublishJson.addEventListener('click', () => {
+        refreshExportJson();
+        const raw = transferTextarea.value.trim();
+        if (!raw) {
+          transferStatus.textContent = 'Nothing to publish.';
+          return;
+        }
+        try {
+          JSON.parse(raw);
+        } catch (e) {
+          transferStatus.textContent = 'Invalid JSON — fix it before publishing.';
+          return;
+        }
+        const title = encodeURIComponent('Update templates');
+        const body = encodeURIComponent(
+          'Please update the level templates with the JSON below.\n\n```json\n' + raw + '\n```\n'
+        );
+        const url = `https://github.com/${REPO_OWNER}/${REPO_NAME}/issues/new?labels=update-templates&title=${title}&body=${body}`;
+        window.open(url, '_blank', 'noopener');
+        transferStatus.textContent = 'Issue opened — add the "update-templates" label to trigger the workflow.';
+      });
 
       function refreshExportJson() {
         transferTextarea.value = JSON.stringify(savedLevels, null, 2);
@@ -2208,7 +2353,8 @@
               cols: Math.max(4, Math.min(16, Number(item.cols) || 9)),
               rows: Math.max(4, Math.min(14, Number(item.rows) || 7)),
               startPos: { q: Number(item.startPos.q) || 0, r: Number(item.startPos.r) || 0 },
-              tiles: item.tiles
+              tiles: item.tiles,
+              builtin: false
             });
             added++;
           });
@@ -2340,17 +2486,15 @@
 
       const I18N = {
         en: {
-          appTitle: 'Hex Ice-Slide Simulator',
-          appSubtitle: 'Slide straight across snow hexes until hitting the map edge, a rock, or a random-snow teleport. Minimize total moves.',
+          appTitle: 'Winter Maze (Bí Cảnh Mùa Đông)',
+          appSubtitle: 'I made this app to help everyone play the event smarter. If you find any bugs, holler at Krios. Have fun playing!',
           rolePlayer: 'Player',
           roleAdmin: 'Admin',
           modePlay: 'Play & Simulate',
           modeEdit: 'Draw Map',
-          presetClassic: 'Preset: Classic (R=3)',
-          presetPortals: 'Preset: Portal Network (R=3)',
-          presetGlacier: 'Preset: Wide Glacier (R=4)',
+          presetSelectLevel: 'Select Level',
           btnReset: 'Reset Run',
-          mapTitle: 'Hexagonal Map',
+          mapTitle: 'Winter Maze (Bí Cảnh Mùa Đông)',
           statMoves: 'Moves:',
           statSnow: 'Snow Left:',
           statIce: 'Ice Cleared:',
@@ -2385,6 +2529,7 @@
           btnCopyJson: 'Copy JSON',
           btnDownloadJson: 'Download .json',
           btnImportJson: 'Import JSON',
+          btnPublishJson: 'Publish to Repo',
           optTitle: 'Move-Minimizing Optimizer',
           lblStrategy: 'Strategy',
           stratBeam: 'Beam Search + Lookahead (Best)',
@@ -2413,28 +2558,47 @@
           benchEmpty: 'Run "Simulate All Strategies" to compare move counts across random teleport outcomes.',
           logTitle: 'Move Log',
           logReady: 'Ready. Slide in any of the 6 hex directions to clear snow.',
-          hintPlay: 'Click a highlighted direction or use the pad below',
+          hintPlay: 'Click a highlighted hex on the board',
           hintEdit: 'Click a hex to apply Snow, Rock, Teleport, Erase, or Set Start',
-          hintLiveEdit: 'Click any hex to paint Snow, Ice, Rock, Teleport, Erase, or Move Player mid-game',
+          hintLiveEdit: 'Align the board with your actual game: mark hexes as Ice (played) or Snow (not yet played), or use Move Player to sync your position',
           hintPickTp: 'Teleport! Click the Snow hex where you landed in your actual game.',
+          teleportModalTitle: 'Teleport!',
+          teleportNotify: 'You hit a Teleport! Check your actual game and click the Snow hex where you landed to sync your position.',
+          teleportNotifyOk: 'OK',
+          teleportNoPopup: 'Do not show this again',
+          liveEditModalTitle: 'Live Edit Mode',
+          liveEditNotify: 'This tool simulates the real game, so keep it in sync with your actual game state. Use the Ice brush to mark hexes you have already played, the Snow brush for hexes not yet played, or Move Player to match your real position. Changes only affect this simulator, not the real game.',
+          liveEditNoPopup: 'Do not show this again',
           phLevelName: 'Level name (e.g. Level 1)',
           phTransfer: 'Paste exported level templates JSON here to import...',
           winModalTitle: 'Puzzle Complete!',
           winModalPlayAgain: 'Play Again',
-          winModalClose: 'Close'
+          winModalClose: 'Close',
+          btnHelp: 'Help',
+          footerMade: 'Made with',
+          footerBy: 'by',
+          footerAuthor: '',
+          helpTitle: 'How to Use',
+          helpClose: 'Got it',
+          helpBody: `<ul style="margin:0;padding-left:18px;">
+            <li><strong>Pick a level</strong> from the level dropdown, then slide across snow hexes to clear them all in as few moves as possible.</li>
+            <li><strong>Move:</strong> click a highlighted hex on the board.</li>
+            <li><strong>Teleport:</strong> when you hit a teleport, click the Snow hex where you landed in the real game (Manual Teleport mode).</li>
+            <li><strong>Green arrow</strong> is the optimizer's recommended direction.</li>
+            <li><strong>Syncing with the real game:</strong> use <em>Edit Live Board</em> to mark hexes as Ice (played) or Snow (not yet played), and <em>Move Player</em> to match your real position.</li>
+            <li><strong>Show All Moves</strong> toggles yellow outlines of every available move.</li>
+          </ul>`
         },
         vi: {
-          appTitle: 'Mô Phỏng Trượt Băng Lục Giác',
-          appSubtitle: 'Trượt thẳng qua các ô tuyết cho đến khi gặp mép bản đồ, đá, hoặc cổng dịch chuyển ngẫu nhiên. Tối ưu số lượt đi ít nhất.',
+          appTitle: 'Bí Cảnh Mùa Đông',
+          appSubtitle: 'Mình làm app này cho mọi người chơi event tối ưu hơn, có lỗi gì thì hú Krios nhé. Chúc bạn chơi vui vẻ!',
           rolePlayer: 'Người Chơi',
           roleAdmin: 'Quản Trị',
           modePlay: 'Chơi & Mô Phỏng',
           modeEdit: 'Vẽ Bản Đồ',
-          presetClassic: 'Mẫu: Cổ Điển (R=3)',
-          presetPortals: 'Mẫu: Mạng Cổng Dịch Chuyển (R=3)',
-          presetGlacier: 'Mẫu: Sông Băng Rộng (R=4)',
+          presetSelectLevel: 'Chọn Màn Chơi',
           btnReset: 'Chơi Lại',
-          mapTitle: 'Bản Đồ Lục Giác',
+          mapTitle: 'Bí Cảnh Mùa Đông',
           statMoves: 'Số lượt:',
           statSnow: 'Tuyết còn:',
           statIce: 'Băng đã qua:',
@@ -2469,6 +2633,7 @@
           btnCopyJson: 'Sao chép JSON',
           btnDownloadJson: 'Tải .json',
           btnImportJson: 'Nhập JSON',
+          btnPublishJson: 'Đưa Lên Repo',
           optTitle: 'Tối Ưu Hóa Số Lượt Đi',
           lblStrategy: 'Chiến lược',
           stratBeam: 'Tìm Kiếm Beam + Nhìn Trước (Tốt nhất)',
@@ -2497,15 +2662,36 @@
           benchEmpty: 'Bấm "Mô Phỏng Tất Cả" để so sánh số lượt đi giữa các chiến lược.',
           logTitle: 'Nhật Ký Lượt Đi',
           logReady: 'Sẵn sàng. Trượt theo 1 trong 6 hướng lục giác để biến tuyết thành băng.',
-          hintPlay: 'Bấm vào hướng được tô sáng hoặc dùng bảng điều hướng bên dưới',
+          hintPlay: 'Bấm vào ô được tô sáng trên bàn chơi',
           hintEdit: 'Bấm vào ô để vẽ Tuyết, Đá, Dịch chuyển, Xóa ô, hoặc Đặt điểm bắt đầu',
-          hintLiveEdit: 'Bấm vào ô bất kỳ để sửa Tuyết, Băng, Đá, Dịch chuyển, Xóa ô, hoặc Di chuyển người chơi giữa trận',
+          hintLiveEdit: 'Đồng bộ bàn chơi với game thực tế: đánh dấu ô Băng (đã chơi) hoặc Tuyết (chưa chơi), hoặc dùng Di chuyển người chơi để khớp vị trí',
           hintPickTp: 'Dịch chuyển! Bấm vào ô Tuyết nơi bạn đáp xuống trong game thật.',
+          teleportModalTitle: 'Dịch chuyển!',
+          teleportNotify: 'Bạn vừa chạm cổng Dịch chuyển! Kiểm tra game thật và bấm vào ô Tuyết nơi bạn đáp xuống để đồng bộ vị trí.',
+          teleportNotifyOk: 'OK',
+          teleportNoPopup: 'Không hiện lại nữa',
+          liveEditModalTitle: 'Chế Độ Sửa Bàn Chơi',
+          liveEditNotify: 'Công cụ này mô phỏng game thực tế, nên hãy đồng bộ với trạng thái game của bạn. Dùng cọ Băng để đánh dấu ô đã chơi, cọ Tuyết cho ô chưa chơi, hoặc Di chuyển người chơi để khớp vị trí thật. Thay đổi chỉ ảnh hưởng trên công cụ mô phỏng này, không ảnh hưởng game thật.',
+          liveEditNoPopup: 'Không hiện lại nữa',
           phLevelName: 'Tên màn chơi (vd: Màn 1)',
           phTransfer: 'Dán mã JSON mẫu màn chơi vào đây để nhập...',
           winModalTitle: 'Hoàn Thành Màn Chơi!',
           winModalPlayAgain: 'Chơi Lại',
-          winModalClose: 'Đóng'
+          winModalClose: 'Đóng',
+          btnHelp: 'Hướng Dẫn',
+          footerMade: 'Tác giả',
+          footerBy: '',
+          footerAuthor: '',
+          helpTitle: 'Hướng Dẫn Sử Dụng',
+          helpClose: 'Đã hiểu',
+          helpBody: `<ul style="margin:0;padding-left:18px;">
+            <li><strong>Chọn màn chơi</strong> từ danh sách màn chơi, sau đó trượt qua các ô tuyết để dọn sạch tất cả với số lượt đi ít nhất.</li>
+            <li><strong>Di chuyển:</strong> bấm vào ô được tô sáng trên bàn chơi.</li>
+            <li><strong>Dịch chuyển:</strong> khi chạm cổng dịch chuyển, bấm vào ô Tuyết nơi bạn đáp xuống trong game thật (chế độ Chọn Dịch Chuyển).</li>
+            <li><strong>Mũi tên xanh</strong> là hướng được bộ tối ưu hóa đề xuất.</li>
+            <li><strong>Đồng bộ với game thực tế:</strong> dùng <em>Sửa Bàn Đang Chơi</em> để đánh dấu ô Băng (đã chơi) hoặc Tuyết (chưa chơi), và <em>Đặt Người Chơi</em> để khớp vị trí thật.</li>
+            <li><strong>Hiện Mọi Hướng</strong> bật/tắt viền vàng cho mọi nước đi khả dụng.</li>
+          </ul>`
         }
       };
 
@@ -2538,14 +2724,39 @@
       langEnBtn.addEventListener('click', () => applyLanguage('en'));
       langViBtn.addEventListener('click', () => applyLanguage('vi'));
 
+      // ---- Help / Instructions Modal ----
+      const btnHelp = document.getElementById('btn-help');
+      const helpModal = document.getElementById('help-modal');
+      const helpModalBody = document.getElementById('help-modal-body');
+      const btnHelpClose = document.getElementById('btn-help-close');
+
+      function openHelpModal() {
+        const dict = I18N[currentLang] || I18N.en;
+        helpModalBody.innerHTML = dict.helpBody;
+        helpModal.classList.remove('hidden');
+      }
+
+      function closeHelpModal() {
+        helpModal.classList.add('hidden');
+      }
+
+      btnHelp.addEventListener('click', openHelpModal);
+      btnHelpClose.addEventListener('click', closeHelpModal);
+      helpModal.addEventListener('click', (e) => {
+        if (e.target === helpModal) closeHelpModal();
+      });
+
       btnWinPlayAgain.addEventListener('click', resetRun);
       btnWinClose.addEventListener('click', closeWinModal);
       winModal.addEventListener('click', (e) => {
         if (e.target === winModal) closeWinModal();
       });
       window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !winModal.classList.contains('hidden')) {
-          closeWinModal();
+        if (e.key === 'Escape') {
+          if (!winModal.classList.contains('hidden')) closeWinModal();
+          if (!helpModal.classList.contains('hidden')) closeHelpModal();
+          if (!teleportModal.classList.contains('hidden')) closeTeleportNotify();
+          if (!liveEditModal.classList.contains('hidden')) closeLiveEditNotify();
         }
       });
 
@@ -2567,10 +2778,26 @@
       rolePlayerBtn.addEventListener('click', () => setUserRole('player'));
       roleAdminBtn.addEventListener('click', () => setUserRole('admin'));
 
+      // Admin tools are only exposed via ?admin=1 (or #admin) so the role
+      // switcher stays hidden from regular users. Note: this is a UI gate,
+      // not real authentication — repo changes still require GitHub write access.
+      const urlParams = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      if (urlParams.get('admin') === '1' || hashParams.get('admin') === '1') {
+        document.getElementById('role-switch').classList.remove('hidden');
+        setUserRole('admin');
+      }
+
       // Initialize
-      loadSavedLevelsFromStorage();
-      loadPreset('classic');
-      renderSavedLevels();
+      (async function init() {
+        loadSavedLevelsFromStorage();
+        const builtinLevels = await loadBuiltinLevels();
+        savedLevels = [...builtinLevels, ...savedLevels.filter(lvl => !lvl.builtin)];
+        if (savedLevels.length > 0) {
+          loadLevelTemplate(savedLevels[0]);
+        }
+        renderSavedLevels();
+      })();
     })();
   </script>
 </body>

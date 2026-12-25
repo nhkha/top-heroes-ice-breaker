@@ -1,0 +1,107 @@
+name: Update Level Templates
+
+on:
+  # Manually run from the Actions tab with JSON pasted in
+  workflow_dispatch:
+    inputs:
+      levels_json:
+        description: 'Level templates JSON (array of level objects)'
+        required: true
+        type: string
+  # Or open an issue titled "Update templates" with the JSON in a ```json code block
+  issues:
+    types: [opened, edited, labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  update-templates:
+    runs-on: ubuntu-latest
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.issue.labels.*.name, 'update-templates')
+    steps:
+      - name: Ensure update-templates label exists
+        if: github.event_name == 'issues'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            try {
+              await github.rest.issues.getLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: 'update-templates'
+              });
+            } catch (e) {
+              if (e.status === 404) {
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: 'update-templates',
+                  color: '0e8a16',
+                  description: 'Trigger the level template update workflow'
+                });
+              }
+            }
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract JSON payload
+        env:
+          DISPATCH_JSON: ${{ github.event.inputs.levels_json }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            printf '%s' "$DISPATCH_JSON" > payload.json
+          else
+            # Extract the first ```json ... ``` block from the issue body
+            printf '%s' "$ISSUE_BODY" | awk '/^```json/{flag=1;next}/^```/{flag=0}flag' > payload.json
+          fi
+          # Validate JSON
+          python3 -c "import json,sys; data=json.load(open('payload.json')); assert isinstance(data, list) and all('tiles' in x and 'startPos' in x for x in data), 'Invalid level templates'"
+
+      - name: Write templates
+        run: |
+          mkdir -p templates
+          python3 - <<'PY'
+          import json
+
+          with open('payload.json') as f:
+              levels = json.load(f)
+
+          for i, lvl in enumerate(levels):
+              name = lvl.get('name', f'Level {i + 1}')
+              # Derive a filename slug from the level name (e.g. "Level 2" -> level_2)
+              slug = ''.join(c.lower() if c.isalnum() else '_' for c in name).strip('_')
+              path = f'templates/{slug}.json'
+              with open(path, 'w') as f:
+                  json.dump([lvl], f, indent=2)
+              print('Wrote', path)
+          PY
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add templates/
+          if git diff --cached --quiet; then
+            echo "No template changes to commit."
+          else
+            git commit -m "chore: update level templates via ${{ github.event_name }}"
+            git push
+          fi
+
+      - name: Comment on issue
+        if: github.event_name == 'issues'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '✅ Level templates updated and committed. The live app will pick up the changes on the next deploy.'
+            })
