@@ -33,6 +33,10 @@
 
     * { box-sizing: border-box; }
 
+    html, body {
+      overflow-x: hidden;
+    }
+
     body {
       margin: 0;
       font-family: var(--font);
@@ -46,21 +50,31 @@
       position: relative;
     }
 
-    /* Distant snowy hills + trees along the bottom of the viewport */
-    body::after {
-      content: '🌲🏔️🌲🎄❄️🌲🏔️🌲🎄🌲❄️🏔️🌲🎄🌲';
+    /* Distant snowy hills + trees along the bottom of the viewport.
+       Wrapped in an overflow-hidden container so the wide nowrap text
+       can never create horizontal scroll / shift the layout on mobile. */
+    body::before {
+      content: '';
       position: fixed;
       bottom: -6px;
       left: 0;
       right: 0;
-      text-align: center;
+      height: 44px;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '🌲🏔️🌲🎄❄️🌲🏔️🌲🎄🌲❄️🏔️🌲🎄🌲';
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 0;
       font-size: 34px;
       letter-spacing: 18px;
       white-space: nowrap;
-      overflow: hidden;
       opacity: 0.18;
-      pointer-events: none;
-      z-index: 0;
       filter: saturate(0.7);
     }
 
@@ -124,6 +138,67 @@
     @keyframes garland-sway {
       0%, 100% { transform: translateY(0) rotate(-4deg); }
       50% { transform: translateY(-3px) rotate(4deg); }
+    }
+
+    /* Small (i) info buttons that open an explanation popup */
+    .info-btn {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1.5px solid var(--muted);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      font-style: italic;
+      font-family: Georgia, serif;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+      flex-shrink: 0;
+    }
+
+    .info-btn:hover {
+      border-color: var(--brand);
+      color: var(--brand);
+      background: #f0f9ff;
+    }
+
+    .info-popover {
+      position: fixed;
+      z-index: 1200;
+      max-width: 300px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--ink);
+    }
+
+    .info-popover strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+
+    .info-popover .info-close {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      border: none;
+      background: none;
+      color: var(--muted);
+      font-size: 14px;
+      cursor: pointer;
+      padding: 2px;
+      line-height: 1;
     }
 
     /* Natural snow cap on top of buttons and segmented controls */
@@ -1021,12 +1096,15 @@
 
         <div id="play-controls" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;">
           <button id="btn-manual-tp" class="btn btn-accent" type="button" aria-pressed="true" data-i18n="btnManualTpOn">Manual Teleport: On</button>
+          <button class="info-btn" type="button" data-info="manualTp" aria-label="Info">i</button>
           <button id="btn-toggle-yellow" class="btn" type="button" aria-pressed="false" data-i18n="btnYellowOff">Show All Moves: Off</button>
+          <button class="info-btn" type="button" data-info="showMoves" aria-label="Info">i</button>
           <button id="btn-undo" class="btn" disabled data-i18n="btnUndo">Undo</button>
         </div>
 
         <div id="live-edit-group" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px;padding:0;border:1.5px solid transparent;border-radius:10px;background:transparent;transition:border-color 0.2s,background 0.2s,padding 0.2s;">
           <button id="btn-live-edit" class="btn" type="button" data-i18n="btnLiveEdit">Edit Live Board</button>
+          <button class="info-btn" type="button" data-info="liveEdit" aria-label="Info">i</button>
           <div id="live-edit-controls" class="hidden" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;opacity:0;transform:translateX(-6px);transition:opacity 0.25s ease,transform 0.25s ease;">
             <span style="width:1px;height:20px;background:var(--border);"></span>
             <div class="editor-palette" role="group" aria-label="Live board brush">
@@ -3318,6 +3396,101 @@
 
       langEnBtn.addEventListener('click', () => applyLanguage('en'));
       langViBtn.addEventListener('click', () => applyLanguage('vi'));
+
+      // ---- Info popovers for individual controls ----
+      const INFO_TEXT = {
+        en: {
+          manualTp: {
+            title: 'Manual Teleport',
+            body: 'When ON, hitting a teleport pauses the game and asks you to click the Snow hex where you actually landed in the real game — so this simulator stays in sync with your real board. Turn it OFF to let the simulator pick a random landing spot automatically.'
+          },
+          showMoves: {
+            title: 'Show All Moves',
+            body: 'When ON, every available move is outlined in yellow so you can see all options at once. When OFF, only the green recommended move is highlighted — cleaner board, easier to focus.'
+          },
+          liveEdit: {
+            title: 'Edit Live Board',
+            body: 'This simulator mirrors the real game. Use it to align the board with what you have actually played: mark hexes as Ice (already played) or Snow (not yet played), or use Move Player to match your real position. Changes here do not affect the real game.'
+          }
+        },
+        vi: {
+          manualTp: {
+            title: 'Tự Chọn Dịch Chuyển',
+            body: 'Khi BẬT, chạm cổng dịch chuyển sẽ tạm dừng và yêu cầu bạn bấm vào ô Tuyết nơi bạn đáp xuống trong game thật — để công cụ mô phỏng khớp với bàn chơi thực tế. TẮT để công cụ tự chọn ô đáp xuống ngẫu nhiên.'
+          },
+          showMoves: {
+            title: 'Hiện Mọi Hướng',
+            body: 'Khi BẬT, mọi nước đi khả dụng được viền vàng để bạn thấy hết lựa chọn. Khi TẮT, chỉ nước đi được đề xuất (mũi tên xanh) được tô sáng — bàn chơi gọn hơn, dễ tập trung.'
+          },
+          liveEdit: {
+            title: 'Sửa Bàn Đang Chơi',
+            body: 'Công cụ này mô phỏng game thực tế. Dùng nó để khớp bàn chơi với những gì bạn đã chơi thật: đánh dấu ô Băng (đã chơi) hoặc Tuyết (chưa chơi), hoặc Di chuyển người chơi để khớp vị trí thật. Thay đổi ở đây không ảnh hưởng game thật.'
+          }
+        }
+      };
+
+      let activePopover = null;
+
+      function closeInfoPopover() {
+        if (activePopover) {
+          activePopover.remove();
+          activePopover = null;
+        }
+      }
+
+      function openInfoPopover(btn, key) {
+        closeInfoPopover();
+        const dict = (INFO_TEXT[currentLang] || INFO_TEXT.en)[key];
+        if (!dict) return;
+        const pop = document.createElement('div');
+        pop.className = 'info-popover';
+        pop.setAttribute('role', 'tooltip');
+        const title = document.createElement('strong');
+        title.textContent = dict.title;
+        const body = document.createElement('div');
+        body.textContent = dict.body;
+        const closeBtn = document.createElement('button');
+        closeBtn.className = 'info-close';
+        closeBtn.textContent = '✕';
+        closeBtn.setAttribute('aria-label', 'Close');
+        closeBtn.addEventListener('click', closeInfoPopover);
+        pop.appendChild(closeBtn);
+        pop.appendChild(title);
+        pop.appendChild(body);
+        document.body.appendChild(pop);
+        // Position near the button, clamped to the viewport
+        const rect = btn.getBoundingClientRect();
+        const popRect = pop.getBoundingClientRect();
+        let left = rect.left;
+        let top = rect.bottom + 8;
+        if (left + popRect.width > window.innerWidth - 8) {
+          left = window.innerWidth - popRect.width - 8;
+        }
+        if (top + popRect.height > window.innerHeight - 8) {
+          top = rect.top - popRect.height - 8;
+        }
+        pop.style.left = Math.max(8, left) + 'px';
+        pop.style.top = Math.max(8, top) + 'px';
+        activePopover = pop;
+      }
+
+      document.querySelectorAll('.info-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const key = btn.getAttribute('data-info');
+          if (activePopover) {
+            closeInfoPopover();
+          } else {
+            openInfoPopover(btn, key);
+          }
+        });
+      });
+
+      document.addEventListener('click', (e) => {
+        if (activePopover && !activePopover.contains(e.target) && !e.target.classList.contains('info-btn')) {
+          closeInfoPopover();
+        }
+      });
 
       // ---- Help / Instructions Modal ----
       const btnHelp = document.getElementById('btn-help');
