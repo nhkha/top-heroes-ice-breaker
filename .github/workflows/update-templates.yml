@@ -67,19 +67,56 @@ jobs:
         run: |
           mkdir -p templates
           python3 - <<'PY'
-          import json
+          import json, re
 
           with open('payload.json') as f:
               levels = json.load(f)
 
+          # Index existing template files by level id so re-publishing updates
+          # the file a level already lives in instead of creating duplicates.
+          id_to_file = {}
+          import os
+          for fname in os.listdir('templates'):
+              if not fname.endswith('.json'):
+                  continue
+              try:
+                  with open(os.path.join('templates', fname)) as f:
+                      data = json.load(f)
+                  if isinstance(data, list):
+                      for lvl in data:
+                          if isinstance(lvl, dict) and 'id' in lvl:
+                              id_to_file[str(lvl['id'])] = fname
+              except Exception:
+                  pass
+
+          written = {}
           for i, lvl in enumerate(levels):
               name = lvl.get('name', f'Level {i + 1}')
-              # Derive a filename slug from the level name (e.g. "Level 2" -> level_2)
-              slug = ''.join(c.lower() if c.isalnum() else '_' for c in name).strip('_')
-              path = f'templates/{slug}.json'
+              lid = str(lvl.get('id', ''))
+              # Reuse the existing file for this id, or derive a slug from the name
+              if lid in id_to_file:
+                  path = os.path.join('templates', id_to_file[lid])
+              else:
+                  slug = re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_') or f'level_{i + 1}'
+                  path = f'templates/{slug}.json'
+              # Strip the internal builtin flag if present
+              clean = {k: v for k, v in lvl.items() if k != 'builtin'}
               with open(path, 'w') as f:
-                  json.dump([lvl], f, indent=2)
-              print('Wrote', path)
+                  json.dump([clean], f, indent=2)
+                  f.write('\n')
+              written[path] = name
+              print('Wrote', path, '<-', name)
+
+          # Regenerate templates/manifest.json so the app auto-discovers
+          # every level file without hardcoding the list in index.html
+          manifest = sorted(
+              'templates/' + f for f in os.listdir('templates')
+              if f.endswith('.json') and f != 'manifest.json'
+          )
+          with open('templates/manifest.json', 'w') as f:
+              json.dump(manifest, f, indent=2)
+              f.write('\n')
+          print('Wrote templates/manifest.json with', len(manifest), 'entries')
           PY
 
       - name: Commit and push
