@@ -1,0 +1,156 @@
+{
+  "generatedAt": "2026-12-28T07:24:08.453Z",
+  "trials": 200,
+  "levels": {
+    "lvl_1798182386593_478": {
+      "name": "Level 2",
+      "clear": {
+        "method": "beam_deep",
+        "avgMoves": 16.5,
+        "avgPoints": 444.3,
+        "solvedRate": 100
+      },
+      "points": {
+        "method": "lookahead_2",
+        "avgPointsPerMove": 27,
+        "avgMoves": 16.4,
+        "solvedRate": 100
+      }
+    },
+    "lvl_1798200613766_766": {
+      "name": "Level 3",
+      "clear": {
+        "method": "lookahead_2",
+        "avgMoves": 22.9,
+        "avgPoints": 442.1,
+        "solvedRate": 100
+      },
+      "points": {
+        "method": "lookahead_2",
+        "avgPointsPerMove": 19.3,
+        "avgMoves": 23,
+        "solvedRate": 100
+      }
+    },
+    "lvl_1798202505210_395": {
+      "name": "Level 5",
+      "clear": {
+        "method": "beam_default",
+        "avgMoves": 20.6,
+        "avgPoints": 435.8,
+        "solvedRate": 100
+      },
+      "points": {
+        "method": "lookahead_2",
+        "avgPointsPerMove": 21.2,
+        "avgMoves": 20.7,
+        "solvedRate": 100
+      }
+    },
+    "lvl_1798199546165_738": {
+      "name": "Level 6",
+      "clear": {
+        "method": "beam_deep",
+        "avgMoves": 19.4,
+        "avgPoints": 530,
+        "solvedRate": 100
+      },
+      "points": {
+        "method": "beam_deep",
+        "avgPointsPerMove": 27.2,
+        "avgMoves": 19.6,
+        "solvedRate": 100
+      }
+    },
+    "lvl_1798201231962_497": {
+      "name": "Level 7",
+      "clear": {
+        "method": "beam_deep",
+        "avgMoves": 21.6,
+        "avgPoints": 503.4,
+        "solvedRate": 100
+      },
+      "points": {
+        "method": "beam_deep",
+        "avgPointsPerMove": 23.4,
+        "avgMoves": 21.7,
+        "solvedRate": 100
+      }
+    },
+    "lvl_1798433783780_233": {
+      "name": "Level 8",
+      "clear": {
+        "method": "beam_default",
+        "avgMoves": 18.4,
+        "avgPoints": 427.7,
+        "solvedRate": 100
+      },
+      "points": {
+        "method": "beam_deep",
+        "avgPointsPerMove": 23.5,
+        "avgMoves": 18.3,
+        "solvedRate": 100
+      }
+    },
+    "lvl_1798397659917_754": {
+      "name": "Level 9",
+      "clear": {
+        "method": "beam_deep",
+        "avgMoves": 21.8,
+        "avgPoints": 450.1,
+        "solvedRate": 100
+      },
+      "points": {
+        "method": "beam_deep",
+        "avgPointsPerMove": 20.5,
+        "avgMoves": 22.2,
+        "solvedRate": 100
+      }
+    },
+    "lvl_1798397830484_976": {
+      "name": "Level 10",
+      "clear": {
+        "method": "lookahead_2",
+        "avgMoves": 18.2,
+        "avgPoints": 434,
+        "solvedRate": 100
+      },
+      "points": {
+        "method": "greedy",
+        "avgPointsPerMove": 24.9,
+        "avgMoves": 17.3,
+        "solvedRate": 100
+      }
+    },
+    "lvl_1798398072894_831": {
+      "name": "Level 11",
+      "clear": {
+        "method": "beam_default",
+        "avgMoves": 22.5,
+        "avgPoints": 442,
+        "solvedRate": 100
+      },
+      "points": {
+        "method": "lookahead_2",
+        "avgPointsPerMove": 19.8,
+        "avgMoves": 22.4,
+        "solvedRate": 100
+      }
+    },
+    "lvl_1798398330914_112": {
+      "name": "Level 12",
+      "clear": {
+        "method": "lookahead_2",
+        "avgMoves": 18.5,
+        "avgPoints": 439.9,
+        "solvedRate": 100
+      },
+      "points": {
+        "method": "lookahead_2",
+        "avgPointsPerMove": 23.7,
+        "avgMoves": 18.8,
+        "solvedRate": 100
+      }
+    }
+  }
+}
